@@ -101,14 +101,18 @@ public class LabResultsPivotCustomizer implements TableCustomizer
         return values.isEmpty() ? defaultValue : StringUtils.trimToNull(values.iterator().next());
     }
 
-    /** @param status comma-separated, since a cell can hold several results for one test */
-    @Nullable Flag getFlag(@Nullable String status, boolean hasResult)
+    /** @param status comma-separated, since a cell can hold several results for one test; null for a qualitative result */
+    @Nullable Flag getFlag(@Nullable String status, @Nullable String range, boolean hasResult)
     {
         Flag flag;
-        if (status != null)
-            flag = status.contains("High") ? Flag.HIGH : status.contains("Low") ? Flag.LOW : null;
+        if (!hasResult)
+            flag = null;
+        else if (range == null)
+            flag = Flag.NO_RANGE;
+        else if (status == null)
+            flag = null;
         else
-            flag = hasResult ? Flag.NO_RANGE : null;
+            flag = status.contains("High") ? Flag.HIGH : status.contains("Low") ? Flag.LOW : null;
         return getColor(flag) == null ? null : flag;
     }
 
@@ -183,7 +187,7 @@ public class LabResultsPivotCustomizer implements TableCustomizer
 
         private @Nullable Flag getFlag(RenderContext ctx)
         {
-            return LabResultsPivotCustomizer.this.getFlag(getString(ctx, _statusKey), hasResult(ctx));
+            return LabResultsPivotCustomizer.this.getFlag(getString(ctx, _statusKey), getString(ctx, _rangeKey), hasResult(ctx));
         }
 
         @Override
@@ -243,20 +247,22 @@ public class LabResultsPivotCustomizer implements TableCustomizer
         public void testFlags()
         {
             LabResultsPivotCustomizer customizer = create();
-            assertEquals(Flag.HIGH, customizer.getFlag("High", true));
-            assertEquals(Flag.LOW, customizer.getFlag("Low", true));
-            assertEquals(Flag.HIGH, customizer.getFlag("Low,High", true));
-            assertNull(customizer.getFlag("Normal", true));
-            assertEquals(Flag.NO_RANGE, customizer.getFlag(null, true));
-            assertNull(customizer.getFlag(null, false));
+            assertEquals(Flag.HIGH, customizer.getFlag("High", "1-5", true));
+            assertEquals(Flag.LOW, customizer.getFlag("Low", "1-5", true));
+            assertEquals(Flag.HIGH, customizer.getFlag("Low,High", "1-5", true));
+            assertNull(customizer.getFlag("Normal", "1-5", true));
+            assertNull(customizer.getFlag(null, "1-5", true));
+            assertEquals(Flag.NO_RANGE, customizer.getFlag(null, null, true));
+            assertEquals(Flag.NO_RANGE, customizer.getFlag("High", null, true));
+            assertNull(customizer.getFlag(null, null, false));
         }
 
         @Test
         public void testEmptyColorTurnsOffFlag()
         {
             LabResultsPivotCustomizer customizer = create("noRangeColor", "", "lowColor", "FBEC5D");
-            assertNull(customizer.getFlag(null, true));
-            assertEquals(Flag.LOW, customizer.getFlag("Low", true));
+            assertNull(customizer.getFlag(null, null, true));
+            assertEquals(Flag.LOW, customizer.getFlag("Low", "1-5", true));
             assertEquals("FBEC5D", customizer.getColor(Flag.LOW));
             assertEquals(DEFAULT_HIGH_COLOR, customizer.getColor(Flag.HIGH));
         }
