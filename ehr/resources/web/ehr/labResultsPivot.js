@@ -12,7 +12,8 @@ jQuery(function($) {
         selector: selector,
         trigger: 'hover',
         placement: 'top',
-        container: 'body'
+        container: 'body',
+        delay: { show: 500, hide: 0 }
     });
 
     // The top-placed arrow overlaps the cell's top pixel, so a cursor entering from above lands on it, leaves the cell, and hides the popover
