@@ -15,6 +15,7 @@
  */
 package org.labkey.api.ehr.notification;
 
+import org.apache.logging.log4j.Logger;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.junit.Assert;
@@ -30,6 +31,7 @@ import org.labkey.api.query.FieldKey;
 import org.labkey.api.query.QueryService;
 import org.labkey.api.security.User;
 import org.labkey.api.util.PageFlowUtil;
+import org.labkey.api.util.logging.LogHelper;
 import org.labkey.api.view.ActionURL;
 
 import java.sql.SQLException;
@@ -51,7 +53,9 @@ public abstract class AbstractDataValidationNotification extends AbstractEHRNoti
 {
     public static final String NO_ISSUES_MESSAGE = "No Data Validation Issues";
     public static final String VIEW_ALL_LINK_TEXT = "View all";
+    public static final String CHECK_FAILED_MESSAGE = "This check could not run: ";
     public static final int DEFAULT_MAX_ROWS_PER_CHECK = 500;
+    private static final Logger LOG = LogHelper.getLogger(AbstractDataValidationNotification.class, "Data validation notification checks");
     static final String FLAGGED_STYLE = "background-color: #f8d7da;";
     private static final String CELL_STYLE = "padding: 5px; vertical-align: top; border: 1px solid #000000;";
 
@@ -102,14 +106,41 @@ public abstract class AbstractDataValidationNotification extends AbstractEHRNoti
     @Override
     public final @Nullable String getMessageBodyHTML(Container c, User u)
     {
-        List<CheckResult> results = getChecks(c).stream().map(check -> runCheck(c, u, check)).toList();
+        List<CheckResult> results = getChecks(c).stream().map(check -> runCheckSafely(c, u, check)).toList();
         DateFormat dateFormat = getDateFormat(c);
         return renderBody(results, sendWhenNoIssues(), id -> getParticipantUrl(c, id), value -> formatValue(value, dateFormat));
     }
 
-    /** One check's rows, read from its query and capped at {@link #getMaxRowsPerCheck()}; total counts every failing row. */
-    public record CheckResult(@NotNull DataValidationCheck check, @NotNull List<Map<FieldKey, Object>> rows, long total, @NotNull String viewAllUrl)
+    /**
+     * One check's rows, read from its query and capped at {@link #getMaxRowsPerCheck()}; total counts every failing row.
+     * A non-null error means the check could not run and is reported as such.
+     */
+    public record CheckResult(@NotNull DataValidationCheck check, @NotNull List<Map<FieldKey, Object>> rows, long total, @NotNull String viewAllUrl, @Nullable String error)
     {
+        public CheckResult(@NotNull DataValidationCheck check, @NotNull List<Map<FieldKey, Object>> rows, long total, @NotNull String viewAllUrl)
+        {
+            this(check, rows, total, viewAllUrl, null);
+        }
+
+        public static CheckResult failed(@NotNull DataValidationCheck check, @NotNull String viewAllUrl, @NotNull String error)
+        {
+            return new CheckResult(check, List.of(), 0, viewAllUrl, error);
+        }
+    }
+
+    // Without this a broken check reads as a clean day, since nothing is sent when no check reports rows.
+    private CheckResult runCheckSafely(Container c, User u, DataValidationCheck check)
+    {
+        try
+        {
+            return runCheck(c, u, check);
+        }
+        catch (RuntimeException e)
+        {
+            LOG.error("Data validation check '{}' failed in {}", check.title(), c.getPath(), e);
+            String message = e.getMessage() != null ? e.getMessage() : e.getClass().getSimpleName();
+            return CheckResult.failed(check, getExecuteQueryUrl(c, check.schemaName(), check.queryName(), null), message);
+        }
     }
 
     private CheckResult runCheck(Container c, User u, DataValidationCheck check)
@@ -160,12 +191,12 @@ public abstract class AbstractDataValidationNotification extends AbstractEHRNoti
     static @Nullable String renderBody(List<CheckResult> results, boolean sendWhenNoIssues,
                                        Function<String, String> participantUrl, Function<Object, String> formatter)
     {
-        List<CheckResult> failing = results.stream().filter(r -> !r.rows().isEmpty()).toList();
-        if (failing.isEmpty())
+        List<CheckResult> toReport = results.stream().filter(r -> r.error() != null || !r.rows().isEmpty()).toList();
+        if (toReport.isEmpty())
             return sendWhenNoIssues ? "<html><h4>" + NO_ISSUES_MESSAGE + "</h4></html>" : null;
 
         StringBuilder html = new StringBuilder("<html>");
-        failing.forEach(result -> renderSection(result, participantUrl, formatter, html));
+        toReport.forEach(result -> renderSection(result, participantUrl, formatter, html));
         html.append("</html>");
         return html.toString();
     }
@@ -176,6 +207,13 @@ public abstract class AbstractDataValidationNotification extends AbstractEHRNoti
         html.append("<h4>").append(PageFlowUtil.filter(check.title())).append("</h4>");
         if (check.description() != null)
             html.append("<p>").append(PageFlowUtil.filter(check.description())).append("</p>");
+
+        if (result.error() != null)
+        {
+            html.append("<p style=\"").append(FLAGGED_STYLE).append("\">").append(CHECK_FAILED_MESSAGE)
+                    .append(PageFlowUtil.filter(result.error())).append("</p>");
+            return;
+        }
 
         html.append("<table style=\"border-collapse: collapse;\"><tr>");
         for (DataValidationColumn column : check.columns())
@@ -285,6 +323,20 @@ public abstract class AbstractDataValidationNotification extends AbstractEHRNoti
             assertTrue("Values should be HTML-encoded: " + body, body.contains("&lt;b&gt;R1&lt;/b&gt;"));
             assertTrue("Truncated section should say so: " + body, body.contains("Showing the first 2 of 3."));
             assertTrue("Missing view-all link: " + body, body.contains("<a href=\"http://test/viewAll/Assignments\">" + VIEW_ALL_LINK_TEXT + "</a>"));
+        }
+
+        @Test
+        public void testFailedCheck()
+        {
+            String body = render(
+                    result("Empty Check", 0, List.of()),
+                    CheckResult.failed(check("Broken"), "http://test/viewAll/Broken", "Missing column: <x>"));
+            assertNotNull("A failed check must be sent even when sendWhenNoIssues is false", body);
+
+            assertFalse("No-issues message shown alongside a failure: " + body, body.contains(NO_ISSUES_MESSAGE));
+            assertTrue("Missing heading: " + body, body.contains("<h4>Broken</h4>"));
+            assertTrue("Error should be reported and HTML-encoded: " + body, body.contains(CHECK_FAILED_MESSAGE + "Missing column: &lt;x&gt;"));
+            assertFalse("A failed check should not render a grid: " + body, body.contains("<table"));
         }
 
         @Test
