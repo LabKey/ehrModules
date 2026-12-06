@@ -435,6 +435,7 @@ public abstract class AbstractGenericEHRTest extends AbstractEHRTest
 
     private void validatePageLinks(Set<String> crawledLinks)
     {
+        String pageUrl = stripFragment(getURL().toString());
         log("Validating links on " + getURL());
 
         // Find all anchors in the body content area, excluding buttons and those in data regions
@@ -464,6 +465,10 @@ public abstract class AbstractGenericEHRTest extends AbstractEHRTest
         // Recursively crawl valid links that have not yet been crawled and aren't listed as a skip.
         for (String s : validLinksOnPage)
         {
+            // A fragment-only change is a same-document navigation, so beginAt would wait for a page load that never happens
+            if (stripFragment(s).equals(pageUrl))
+                continue;
+
             if (!crawledLinks.contains(s) && skipLinksForCrawling().stream().noneMatch(link -> s.toLowerCase().contains(link.toLowerCase())))
             {
                 beginAt(s);
@@ -471,6 +476,12 @@ public abstract class AbstractGenericEHRTest extends AbstractEHRTest
                 validatePageLinks(crawledLinks);
             }
         }
+    }
+
+    private static String stripFragment(String url)
+    {
+        int hash = url.indexOf('#');
+        return hash < 0 ? url : url.substring(0, hash);
     }
 
     @Test
