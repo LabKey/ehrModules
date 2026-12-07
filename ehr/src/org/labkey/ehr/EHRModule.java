@@ -43,6 +43,8 @@ import org.labkey.api.ehr.history.DefaultAssignmentDataSource;
 import org.labkey.api.ehr.history.DefaultCasesCloseDataSource;
 import org.labkey.api.ehr.history.DefaultCasesDataSource;
 import org.labkey.api.ehr.history.DefaultTreatmentOrdersDataSource;
+import org.labkey.api.ehr.table.LabResultsPivotCustomizer;
+import org.labkey.api.ehr.notification.AbstractDataValidationNotification;
 import org.labkey.api.ehr.security.EHRDataAdminPermission;
 import org.labkey.api.ehr.security.EHRSecurityEscalatorAuditProvider;
 import org.labkey.api.ehr.security.EHRSnomedEditPermission;
@@ -144,6 +146,12 @@ public class EHRModule extends ExtendedSimpleModule
     public @NotNull Set<Class<?>> getIntegrationTests()
     {
         return Set.of(EHRController.TestCase.class);
+    }
+
+    @Override
+    public @NotNull Set<Class<?>> getUnitTests()
+    {
+        return Set.of(LabResultsPivotCustomizer.TestCase.class, AbstractDataValidationNotification.TestCase.class);
     }
 
     @Override
