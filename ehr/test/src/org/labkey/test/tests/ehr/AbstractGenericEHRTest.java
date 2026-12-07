@@ -464,13 +464,24 @@ public abstract class AbstractGenericEHRTest extends AbstractEHRTest
         // Recursively crawl valid links that have not yet been crawled and aren't listed as a skip.
         for (String s : validLinksOnPage)
         {
-            if (!crawledLinks.contains(s) && skipLinksForCrawling().stream().noneMatch(link -> s.toLowerCase().contains(link.toLowerCase())))
+            String page = stripFragment(s);
+            // A fragment-only change fires no page load, so beginAt would hang; check the browser's URL, since recursion moves it off this page
+            if (page.equals(stripFragment(getURL().toString())))
+                continue;
+
+            if (!crawledLinks.contains(page) && skipLinksForCrawling().stream().noneMatch(link -> s.toLowerCase().contains(link.toLowerCase())))
             {
                 beginAt(s);
-                crawledLinks.add(s); // mark page as crawled to avoid loops
+                crawledLinks.add(page); // mark page as crawled to avoid loops
                 validatePageLinks(crawledLinks);
             }
         }
+    }
+
+    private static String stripFragment(String url)
+    {
+        int hash = url.indexOf('#');
+        return hash < 0 ? url : url.substring(0, hash);
     }
 
     @Test
