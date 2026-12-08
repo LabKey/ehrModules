@@ -367,7 +367,9 @@ Ext4.define('EHR.window.FormBulkAddWindow', {
         // through as though it had resolved. getCount() is not a load-state check on its own -- it reads 0
         // both while records are in flight and for a store that loaded none, and neither can produce a match.
         if (field.lookup.store.isLoading() || !field.lookup.store.getCount()) {
-            errors.push('No lookup values are loaded for ' + field.name + '. Please retry the import.');
+            if (!field.bulkAddAllowUnmatched) {
+                errors.push('No lookup values are loaded for ' + field.name + '. Please retry the import.');
+            }
             return value;
         }
 
@@ -382,8 +384,12 @@ Ext4.define('EHR.window.FormBulkAddWindow', {
             }
         }
 
-        // Report rather than silently storing the raw text in place of the lookup's key.
-        errors.push('Row ' + rowIdx + ': unrecognized value for ' + field.name + ': ' + Ext4.util.Format.htmlEncode(value));
+        // Report rather than silently storing the raw text in place of the lookup's key, unless the field's
+        // metadata sets bulkAddAllowUnmatched because its values legitimately fall outside the lookup (e.g. a
+        // shipment animal's dam or sire that was never housed here).
+        if (!field.bulkAddAllowUnmatched) {
+            errors.push('Row ' + rowIdx + ': unrecognized value for ' + field.name + ': ' + Ext4.util.Format.htmlEncode(value));
+        }
 
         return value;
     },
