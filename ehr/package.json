@@ -17,7 +17,7 @@
   "dependencies": {
     "@labkey/api": "1.56.1",
     "@labkey/components": "7.81.3",
-    "@labkey/ehr": "0.0.12-fb-package-updates-12-8.0"
+    "@labkey/ehr": "0.0.12-fb-package-updates-12-8.1"
   },
   "devDependencies": {
     "@labkey/build": "10.1.6",
