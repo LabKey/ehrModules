@@ -1,6 +1,6 @@
 {
   "name": "@labkey/ehr",
-  "version": "0.0.12-fb-package-updates-12-8.0",
+  "version": "0.0.12-fb-package-updates-12-8.1",
   "description": "Components, models, actions, and utility functions for LabKey EHR applications and pages",
   "sideEffects": false,
   "files": [
