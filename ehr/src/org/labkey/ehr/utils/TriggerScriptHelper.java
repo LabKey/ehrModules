@@ -375,7 +375,9 @@ public class TriggerScriptHelper
         else
         {
             filter = new SimpleFilter();
-            filter.addWhereClause(sql, new Object[]{keyValue}, FieldKey.fromParts(keyField));
+            SQLFragment where = new SQLFragment();
+            where.setSqlUnsafe(sql);
+            filter.addWhereClause(where.add(keyValue), FieldKey.fromParts(keyField));
         }
         Table.delete(table, filter);
     }

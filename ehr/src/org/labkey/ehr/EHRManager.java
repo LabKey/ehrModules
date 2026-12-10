@@ -885,7 +885,10 @@ public class EHRManager
         if (pd == null)
         {
             _log.error("PropertyDescriptor [{}] is null for container: {}", propertyURI, c.getPath());
-            String sql = " SELECT * FROM " + OntologyManager.getTinfoPropertyDescriptor() + " WHERE PropertyURI LIKE '%#" + (propertyURI.split("#")[1]) + "'";
+            SQLFragment sql = new SQLFragment()
+                    .SELECT().unsafeAppend("*")
+                    .FROM().append(OntologyManager.getTinfoPropertyDescriptor())
+                    .WHERE().unsafeAppend("PropertyURI LIKE ?", "%#" + propertyURI.split("#")[1]);
             PropertyDescriptor[] pdArray = new SqlSelector(OntologyManager.getExpSchema(), sql).getArray(PropertyDescriptor.class);
             if (pdArray.length > 0)
             {
@@ -1218,8 +1221,8 @@ public class EHRManager
         if (oldIds.size() == 1)
         {
             //only 1 ID, but not using correct propertyURI
-            String updateSql = "UPDATE exp.propertydomain SET propertyid = ? where domainId = ? AND propertyid = ?";
-            long updated = executor.execute(updateSql, propertyId, d.getTypeId(), oldIds.getFirst());
+            SQLFragment updateSql = SQLFragment.unsafe("UPDATE exp.propertydomain SET propertyid = ? where domainId = ? AND propertyid = ?", propertyId, d.getTypeId(), oldIds.getFirst());
+            executor.execute(updateSql);
 
             PropertyDescriptor toDelete = OntologyManager.getPropertyDescriptor(oldIds.getFirst());
             if (toDelete != null)
@@ -1231,13 +1234,20 @@ public class EHRManager
         else
         {
             //if more than 1 row exists, this means we have duplicate property descriptors
-            SQLFragment selectSql = new SQLFragment("select min(sortorder) from exp.propertydomain p where domainId = ? AND propertyid in (select propertyid from exp.propertydescriptor pd where pd.name = ?");
-            SqlSelector ss = new SqlSelector(expSchema.getScope(), selectSql);
-            ResultSet resultSet = ss.getResultSet();
-            Integer minSort = resultSet.getInt(0);
+            SQLFragment selectSql = new SQLFragment()
+                    .SELECT().unsafeAppend("MIN(sortorder)")
+                    .FROM().unsafeAppend("exp.propertydomain")
+                    .WHERE().unsafeAppend("domainId = ?", d.getTypeId())
+                    .AND().appendInClause(SQLFragment.unsafe("propertyid"), oldIds, expSchema.getSqlDialect());
+            Integer minSort = new SqlSelector(expSchema.getScope(), selectSql).getObject(Integer.class);
 
-            String updateSql = "UPDATE exp.propertydomain SET propertyid = ? where domainId = ? AND propertyid IN ? AND sortorder = ?";
-            executor.execute(updateSql, propertyId, d.getTypeId(), oldIds, minSort);
+            SQLFragment updateSql = new SQLFragment()
+                    .UPDATE().unsafeAppend("exp.propertydomain")
+                    .SET().unsafeAppend("propertyid = ?", propertyId)
+                    .WHERE().unsafeAppend("domainId = ?", d.getTypeId())
+                    .AND().appendInClause(SQLFragment.unsafe("propertyid"), oldIds, expSchema.getSqlDialect())
+                    .AND().unsafeAppend("sortorder = ?", minSort);
+            executor.execute(updateSql);
 
             oldIds.remove(propertyId);
             for (Long id : oldIds)
@@ -1250,8 +1260,13 @@ public class EHRManager
                 }
             }
 
-            String deleteSql2 = "DELETE FROM exp.propertydomain WHERE propertyid != ? AND domainId = ? AND propertyid IN ? AND sortorder != ?";
-            executor.execute(deleteSql2, propertyId, d.getTypeId(), oldIds, minSort);
+            SQLFragment deleteSql2 = new SQLFragment()
+                    .DELETE_FROM().unsafeAppend("exp.propertydomain")
+                    .WHERE().unsafeAppend("propertyid != ?", propertyId)
+                    .AND().unsafeAppend("domainId = ?", d.getTypeId())
+                    .AND().appendInClause(SQLFragment.unsafe("propertyid"), oldIds, expSchema.getSqlDialect())
+                    .AND().unsafeAppend("sortorder != ?", minSort);
+            executor.execute(deleteSql2);
         }
     }
 
