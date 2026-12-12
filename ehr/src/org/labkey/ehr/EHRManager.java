@@ -1250,8 +1250,18 @@ public class EHRManager
             executor.execute(updateSql);
 
             oldIds.remove(propertyId);
+            TableInfo propertyDomain = OntologyManager.getTinfoPropertyDomain();
             for (Long id : oldIds)
             {
+                executor.execute(new SQLFragment()
+                        .DELETE_FROM().append(propertyDomain)
+                        .WHERE().unsafeAppend("domainId = ?", d.getTypeId())
+                        .AND().unsafeAppend("propertyid = ?", id));
+
+                // deletePropertyDescriptor removes the property from every domain, so keep it while another domain uses it
+                if (new TableSelector(propertyDomain, new SimpleFilter(FieldKey.fromParts("PropertyId"), id), null).exists())
+                    continue;
+
                 PropertyDescriptor toDelete = OntologyManager.getPropertyDescriptor(id);
                 if (toDelete != null)
                 {
