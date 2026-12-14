@@ -1,6 +1,6 @@
 {
   "name": "@labkey/ehr",
-  "version": "0.0.11",
+  "version": "0.0.12-fb-package-updates-12-8.1",
   "description": "Components, models, actions, and utility functions for LabKey EHR applications and pages",
   "sideEffects": false,
   "files": [
@@ -28,12 +28,8 @@
     "test": "cross-env NODE_ENV=test jest --maxWorkers=6",
     "test-ci": "cross-env NODE_ENV=test jest --ci --silent",
     "test-coverage": "cross-env NODE_ENV=test jest --maxWorkers=6 --coverage",
-    "lint": "npx eslint",
-    "lint-fix": "npx eslint --fix",
-    "lint-precommit": "node lint.diff.mjs",
-    "lint-precommit-fix": "node lint.diff.mjs --fix",
-    "lint-branch": "node lint.diff.mjs --currentBranch",
-    "lint-branch-fix": "node lint.diff.mjs --currentBranch --fix",
+    "lint": "eslint",
+    "lint-fix": "eslint --fix",
     "typecheck": "tsc --noEmit"
   },
   "repository": {
@@ -50,21 +46,17 @@
   },
   "homepage": "https://github.com/LabKey/ehrModules/labkey-ui-ehr#readme",
   "dependencies": {
-    "@labkey/components": "7.58.1"
+    "@labkey/components": "7.81.3"
   },
   "devDependencies": {
-    "@labkey/build": "10.1.2",
-    "@labkey/eslint-config": "1.2.3",
+    "@labkey/build": "10.1.6",
+    "@labkey/eslint-config": "1.3.1",
     "@types/jest": "30.0.0",
     "@types/react": "18.3.31",
     "@types/react-dom": "18.3.7",
-    "@typescript-eslint/eslint-plugin": "8.48.0",
-    "@typescript-eslint/parser": "8.48.0",
-    "eslint": "9.39.1",
-    "execa": "9.6.1",
-    "jest": "30.4.2",
-    "jest-cli": "30.4.2",
-    "jest-environment-jsdom": "30.4.1",
+    "jest": "30.5.2",
+    "jest-cli": "30.5.2",
+    "jest-environment-jsdom": "30.5.2",
     "jest-teamcity-reporter": "0.9.0",
     "ts-jest": "29.4.12"
   },
