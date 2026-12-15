@@ -27,6 +27,8 @@ import org.labkey.api.security.permissions.ReadPermission;
 
 /**
  * Lookup to core.Users that resolves every user, including inactive ones, so historical records keep their names.
+ * Not {@link org.labkey.api.query.UserIdQueryForeignKey} with includeAllUsers: it points the lookup at core.SiteUsers,
+ * so client-side stores built from the column's lookup show non-admins only their own row.
  */
 public class AllUsersForeignKey extends QueryForeignKey
 {
