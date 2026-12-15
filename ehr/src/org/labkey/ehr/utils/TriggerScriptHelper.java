@@ -2051,14 +2051,14 @@ public class TriggerScriptHelper
 
                     final StringBuilder html = new StringBuilder();
 
-                    html.append("Animal " + id + " has been marked as dead.  ");
+                    html.append("Animal " + PageFlowUtil.filter(id) + " has been marked as dead.  ");
                     ActionURL participantUrl = new ActionURL("ehr", "participantView", getContainer()).addParameter("participantId", id);
                     html.append(EmailLinks.link("Click here to view this animal's clinical history", participantUrl)).append(".  <p>");
 
                     AnimalRecord ar = EHRDemographicsServiceImpl.get().getAnimal(container, id);
-                    html.append("Species: ").append(ar.getSpecies()).append("<br>");
-                    html.append("Gender: ").append(ar.getGenderMeaning()).append("<br>");
-                    html.append("Age: ").append(ar.getAgeInYearsAndDays()).append("<br>");
+                    html.append("Species: ").append(PageFlowUtil.filter(ar.getSpecies())).append("<br>");
+                    html.append("Gender: ").append(PageFlowUtil.filter(ar.getGenderMeaning())).append("<br>");
+                    html.append("Age: ").append(PageFlowUtil.filter(ar.getAgeInYearsAndDays())).append("<br>");
 
                     //find housing overlapping date of death
                     TableInfo housing = getTableInfo("study", "demographicsLastHousing");
@@ -2070,11 +2070,11 @@ public class TriggerScriptHelper
                         {
                             if (rs.getString("room") != null)
                             {
-                                html.append("Location: ").append(rs.getString("room"));
+                                html.append("Location: ").append(PageFlowUtil.filter(rs.getString("room")));
 
                                 if (rs.getString("cage") != null)
                                 {
-                                    html.append(", ").append(rs.getString("cage"));
+                                    html.append(", ").append(PageFlowUtil.filter(rs.getString("cage")));
                                 }
 
                                 html.append("<br>");
@@ -2101,11 +2101,11 @@ public class TriggerScriptHelper
                                 Results rs = new ResultsImpl(object, assignmentCols);
                                 if (rs.hasColumn(FieldKey.fromString("project/displayName")))
                                 {
-                                    html.append(rs.getString(FieldKey.fromString("project/displayName")));
+                                    html.append(PageFlowUtil.filter(rs.getString(FieldKey.fromString("project/displayName"))));
 
                                     if (rs.hasColumn(FieldKey.fromString("project/investigatorId/lastName")))
                                     {
-                                        html.append(" (").append(rs.getString(piLastNameFieldKey)).append(")");
+                                        html.append(" (").append(PageFlowUtil.filter(rs.getString(piLastNameFieldKey))).append(")");
                                     }
 
                                     html.append("<br>");
@@ -2138,7 +2138,7 @@ public class TriggerScriptHelper
                                     Results rs = new ResultsImpl(object, groupCols);
                                     if (rs.getString(FieldKey.fromString("groupId/name")) != null)
                                     {
-                                        html.append(rs.getString(FieldKey.fromString("groupId/name"))).append("<br>");
+                                        html.append(PageFlowUtil.filter(rs.getString(FieldKey.fromString("groupId/name")))).append("<br>");
                                     }
                                 }
                             });

@@ -224,7 +224,7 @@ public class DataEntrySummary implements NotificationSection
 
                 if (rowCount > 0 || publicModified > 0)
                 {
-                    results.append("<tr><td>" + s.getContainer().getPath() + "</td><td>" + ds.getLabel() + "</td><td>" + EmailLinks.link(String.valueOf(rowCount), generateUrl(ds, filter)) + "</td><td>" + EmailLinks.link(String.valueOf(publicModified), generateUrl(ds, filter3)) + "</td></tr>");
+                    results.append("<tr><td>" + PageFlowUtil.filter(s.getContainer().getPath()) + "</td><td>" + PageFlowUtil.filter(ds.getLabel()) + "</td><td>" + EmailLinks.link(String.valueOf(rowCount), generateUrl(ds, filter)) + "</td><td>" + EmailLinks.link(String.valueOf(publicModified), generateUrl(ds, filter3)) + "</td></tr>");
                     hasResults = true;
                 }
             }

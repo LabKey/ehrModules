@@ -31,6 +31,7 @@ import org.labkey.api.study.StudyService;
 
 import java.util.Date;
 import java.util.Map;
+import org.labkey.api.view.ActionURL;
 
 /**
  * User: bimber
@@ -130,5 +131,11 @@ abstract public class AbstractEHRNotification extends AbstractNotification
         {
             map.save();
         }
+    }
+
+    protected ActionURL addQueryParameters(ActionURL url, Container c, Map<String, Object> params)
+    {
+        params.forEach((name, value) -> url.addParameter("query.param." + name, value instanceof Date d ? getDateFormat(c).format(d) : String.valueOf(value)));
+        return url;
     }
 }
