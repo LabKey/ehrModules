@@ -538,8 +538,8 @@ public class EHRController extends SpringActionController
 
             if (keyField != null && ti.getUpdateService() != null)
             {
-                String detailsStr;
-                String importStr;
+                DetailsURL detailsUrl;
+                ActionURL importUrl;
                 if (EHRServiceImpl.get().isUseLegacyExt3EditUI(getContainer()) && !isExt4Form(form.getSchemaName(), form.getQueryName()) && !isReactForm(form.getSchemaName(), form.getQueryName()))
                 {
                     // Because the Ext3-based UI can rely on loading JS-based metadata that is keyed
@@ -547,78 +547,59 @@ public class EHRController extends SpringActionController
                     // datasets, we need to continue to use dataset label here too.
                     String ext3QueryName = (ti instanceof DatasetTable) ? ti.getTitle() : ti.getName();
 
-                    detailsStr = "/ehr/manageRecord.view?schemaName=" + schemaName + "&queryName=" + ext3QueryName;
-                    importStr = "";
-                    for (String pkCol : ti.getPkColumnNames())
+                    ActionURL details = new ActionURL("ehr", "manageRecord", getContainer())
+                        .addParameter("schemaName", schemaName)
+                        .addParameter("queryName", ext3QueryName);
+                    importUrl = details.clone();
+                    for (String pkCol : pks)
                     {
-                        detailsStr += "&keyField=" + pkCol + "&key=${" + pkCol + "}";
-                        importStr += "&key=" + pkCol;
+                        details.addParameter("keyField", pkCol).addParameter("key", "${" + pkCol + "}");
+                        importUrl.addParameter("key", pkCol);
                     }
-
-                    if (form.isShowImport())
-                    {
-                        DetailsURL importUrl = DetailsURL.fromString("/ehr/manageRecord.view?schemaName=" + schemaName + "&queryName=" + ext3QueryName + importStr);
-                        importUrl.setContainerContext(getContainer());
-
-                        url.addParameter("importURL", importUrl.toString());
-                    }
+                    detailsUrl = new DetailsURL(details);
                 }
                 else if (isReactForm(form.getSchemaName(), form.getQueryName()))
                 {
-                    detailsStr = getReactFormFrameworkURL(form.getSchemaName(), form.getQueryName()) + "?";
-
-                    importStr = "";
-                    for (String pkCol : ti.getPkColumnNames())
+                    // The form framework URL is stored as a string, so only its parameters can be encoded here
+                    StringBuilder details = new StringBuilder(getReactFormFrameworkURL(form.getSchemaName(), form.getQueryName())).append("?");
+                    importUrl = new ActionURL("ehr", "test", getContainer())
+                        .addParameter("schemaName", schemaName)
+                        .addParameter("queryName", queryName);
+                    for (String pkCol : pks)
                     {
-                        detailsStr += "&" + pkCol + "=${" + pkCol + "}";
-                        importStr += "&" + pkCol + "=";
+                        details.append("&").append(PageFlowUtil.encode(pkCol)).append("=${").append(pkCol).append("}");
+                        importUrl.addParameter(pkCol, "");
                     }
-                    detailsStr += "&" + "formtype=" + queryName;
-
-                    if (form.isShowImport())
-                    {
-                        DetailsURL importUrl = DetailsURL.fromString("/ehr/test.view?schemaName=" + schemaName + "&queryName=" + queryName + importStr);
-                        importUrl.setContainerContext(getContainer());
-
-                        url.addParameter("importURL", importUrl.toString());
-                    }
+                    details.append("&formtype=").append(PageFlowUtil.encode(queryName));
+                    detailsUrl = DetailsURL.fromString(details.toString());
                 }
                 else
                 {
-                    detailsStr = "/ehr/dataEntryFormForQuery.view?schemaName=" + schemaName + "&queryName=" + queryName;
-                    importStr = "";
-                    for (String pkCol : ti.getPkColumnNames())
+                    ActionURL details = new ActionURL("ehr", "dataEntryFormForQuery", getContainer())
+                        .addParameter("schemaName", schemaName)
+                        .addParameter("queryName", queryName);
+                    importUrl = details.clone();
+                    for (String pkCol : pks)
                     {
-                        detailsStr += "&" + pkCol + "=${" + pkCol + "}";
-                        importStr += "&" + pkCol + "=";
+                        details.addParameter(pkCol, "${" + pkCol + "}");
+                        importUrl.addParameter(pkCol, "");
                     }
-
-                    if (form.isShowImport())
-                    {
-                        DetailsURL importUrl = DetailsURL.fromString("/ehr/dataEntryFormForQuery.view?schemaName=" + schemaName + "&queryName=" + queryName + importStr);
-                        importUrl.setContainerContext(getContainer());
-
-                        url.addParameter("importURL", importUrl.toString());
-                    }
+                    detailsUrl = new DetailsURL(details);
                 }
+
+                if (form.isShowImport())
+                    url.addParameter("importURL", new DetailsURL(importUrl).toString());
 
                 DetailsURL updateUrl;
                 if (form.isQueryUpdateURL())
                 {
                     // Send to the query controller's basic row-level update form
-                    StringBuilder sb = new StringBuilder("query-updateQueryRow.view?schemaName=");
-                    sb.append(ti.getUserSchema().getName());
-                    sb.append("&queryName=");
-                    sb.append(ti.getName());
+                    ActionURL update = new ActionURL("query", "updateQueryRow", getContainer())
+                        .addParameter("schemaName", ti.getUserSchema().getName())
+                        .addParameter("queryName", ti.getName());
                     for (String pk : pks)
-                    {
-                        sb.append("&");
-                        sb.append(pk);
-                        sb.append("=${");
-                        sb.append(pk);
-                        sb.append("}");
-                    }
-                    updateUrl = DetailsURL.fromString(sb.toString());
+                        update.addParameter(pk, "${" + pk + "}");
+                    updateUrl = new DetailsURL(update);
                 }
                 else if (EHRServiceImpl.get().isUseFormEditUI(getContainer()) && null != ti.getColumn("taskid"))
                 {
@@ -626,13 +607,15 @@ public class EHRController extends SpringActionController
                 }
                 else
                 {
-                    updateUrl = DetailsURL.fromString(detailsStr);
+                    updateUrl = detailsUrl;
                 }
                 updateUrl.setContainerContext(getContainer());
 
                 String deleteQueryName = ti.getName();
 
-                DetailsURL deleteUrl = DetailsURL.fromString("/query/deleteQueryRows.view?schemaName=" + schemaName + "&query.queryName=" + deleteQueryName);
+                DetailsURL deleteUrl = new DetailsURL(new ActionURL("query", "deleteQueryRows", getContainer())
+                    .addParameter("schemaName", schemaName)
+                    .addParameter("query.queryName", deleteQueryName));
                 deleteUrl.setContainerContext(getContainer());
 
                 url.addParameter("updateURL", updateUrl.toString());

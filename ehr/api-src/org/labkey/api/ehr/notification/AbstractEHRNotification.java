@@ -131,24 +131,4 @@ abstract public class AbstractEHRNotification extends AbstractNotification
             map.save();
         }
     }
-
-    protected String getParameterUrlString(Container c, Map<String, Object> params)
-    {
-        StringBuilder sb = new StringBuilder();
-        for (String key : params.keySet())
-        {
-            sb.append("&query.param.").append(key).append("=");
-            if (params.get(key) instanceof Date)
-            {
-                sb.append(getDateFormat(c).format(params.get(key)));
-            }
-            else
-            {
-                sb.append(params.get(key));
-            }
-        }
-
-
-        return sb.toString();
-    }
 }

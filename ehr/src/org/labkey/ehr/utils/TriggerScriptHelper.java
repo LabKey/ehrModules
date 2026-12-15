@@ -52,6 +52,7 @@ import org.labkey.api.ehr.EHRQCState;
 import org.labkey.api.ehr.EHRService;
 import org.labkey.api.ehr.demographics.AnimalRecord;
 import org.labkey.api.exp.api.StorageProvisioner;
+import org.labkey.api.ldk.notification.EmailLinks;
 import org.labkey.api.ldk.notification.NotificationService;
 import org.labkey.api.query.BatchValidationException;
 import org.labkey.api.query.DuplicateKeyException;
@@ -83,6 +84,7 @@ import org.labkey.api.util.PageFlowUtil;
 import org.labkey.api.util.Pair;
 import org.labkey.api.util.StringExpression;
 import org.labkey.api.util.logging.LogHelper;
+import org.labkey.api.view.ActionURL;
 import org.labkey.api.view.UnauthorizedException;
 import org.labkey.ehr.EHRSchema;
 import org.labkey.ehr.dataentry.DataEntryManager;
@@ -2050,9 +2052,8 @@ public class TriggerScriptHelper
                     final StringBuilder html = new StringBuilder();
 
                     html.append("Animal " + id + " has been marked as dead.  ");
-                    html.append("<a href='" + AppProps.getInstance().getBaseServerUrl() + AppProps.getInstance().getContextPath() + "/ehr" + getContainer().getPath() + "/participantView.view?participantId=" + id + "'>");
-
-                    html.append("Click here to view this animal's clinical history</a>.  <p>");
+                    ActionURL participantUrl = new ActionURL("ehr", "participantView", getContainer()).addParameter("participantId", id);
+                    html.append(EmailLinks.link("Click here to view this animal's clinical history", participantUrl)).append(".  <p>");
 
                     AnimalRecord ar = EHRDemographicsServiceImpl.get().getAnimal(container, id);
                     html.append("Species: ").append(ar.getSpecies()).append("<br>");

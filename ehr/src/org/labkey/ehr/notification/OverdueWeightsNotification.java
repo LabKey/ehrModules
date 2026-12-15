@@ -26,11 +26,11 @@ import org.labkey.api.data.Sort;
 import org.labkey.api.data.TableInfo;
 import org.labkey.api.data.TableSelector;
 import org.labkey.api.ehr.notification.AbstractEHRNotification;
+import org.labkey.api.ldk.notification.EmailLinks;
 import org.labkey.api.query.FieldKey;
 import org.labkey.api.query.QueryHelper;
 import org.labkey.api.query.QueryService;
 import org.labkey.api.security.User;
-import org.labkey.api.settings.AppProps;
 
 import java.sql.ResultSet;
 import java.sql.SQLException;
@@ -39,6 +39,7 @@ import java.util.Date;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import org.labkey.api.view.ActionURL;
 
 /**
  * User: bbimber
@@ -106,7 +107,11 @@ public class OverdueWeightsNotification extends AbstractEHRNotification
             if (results.next())
             {
                 msg.append("<b>WARNING: The following animals are in cage locations and have not been weighed in the past 60 days:</b><br>");
-                msg.append("<p><a href='" + AppProps.getInstance().getBaseServerUrl() + AppProps.getInstance().getContextPath() + "/query" + c.getPath() + "/executeQuery.view?schemaName=study&query.viewName=By Location&query.queryName=Demographics&query.Id/MostRecentWeight/DaysSinceWeight~gt=60&query.calculated_status~eq=Alive&query.Id/curLocation/Cage~isnonblank'>Click here to view them</a><p>\n");
+                ActionURL url = getExecuteQueryUrl(c, "study", "Demographics", "By Location")
+                        .addParameter("query.Id/MostRecentWeight/DaysSinceWeight~gt", 60)
+                        .addParameter("query.calculated_status~eq", "Alive")
+                        .addParameter("query.Id/curLocation/Cage~isnonblank", "");
+                msg.append("<p>").append(EmailLinks.link("Click here to view them", url)).append("<p>\n");
 
                 Map<String, Map<String, Map<String, Object>>> summary = new HashMap<>();
                 do
@@ -201,7 +206,10 @@ public class OverdueWeightsNotification extends AbstractEHRNotification
                 }
             });
 
-            msg.append("<p><a href='" + AppProps.getInstance().getBaseServerUrl() + AppProps.getInstance().getContextPath() + "/query" + c.getPath() + "/executeQuery.view?schemaName=study&query.queryName=Demographics&query.calculated_status~eq=Alive&query.Id/MostRecentWeight/MostRecentWeightDate~isblank'>Click here to view these animals</a></p>\n");
+            ActionURL url = getExecuteQueryUrl(c, "study", "Demographics", null)
+                    .addParameter("query.calculated_status~eq", "Alive")
+                    .addParameter("query.Id/MostRecentWeight/MostRecentWeightDate~isblank", "");
+            msg.append("<p>").append(EmailLinks.link("Click here to view these animals", url)).append("</p>\n");
             msg.append("<hr>\n");
         }
     }

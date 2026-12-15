@@ -25,16 +25,18 @@ import org.labkey.api.data.TableSelector;
 import org.labkey.api.ehr.EHRService;
 import org.labkey.api.ehr.dataentry.DataEntryForm;
 import org.labkey.api.exp.api.StorageProvisioner;
+import org.labkey.api.ldk.notification.EmailLinks;
 import org.labkey.api.ldk.notification.NotificationSection;
-import org.labkey.api.query.DetailsURL;
 import org.labkey.api.query.FieldKey;
 import org.labkey.api.query.QueryService;
+import org.labkey.api.query.QueryUrls;
 import org.labkey.api.query.UserSchema;
 import org.labkey.api.security.User;
-import org.labkey.api.settings.AppProps;
 import org.labkey.api.study.Dataset;
 import org.labkey.api.study.Study;
 import org.labkey.api.study.StudyEntity;
+import org.labkey.api.util.PageFlowUtil;
+import org.labkey.api.view.ActionURL;
 import org.labkey.ehr.EHRManager;
 
 import java.sql.ResultSet;
@@ -222,7 +224,7 @@ public class DataEntrySummary implements NotificationSection
 
                 if (rowCount > 0 || publicModified > 0)
                 {
-                    results.append("<tr><td>" + s.getContainer().getPath() + "</td><td>" + ds.getLabel() + "</td><td><a href='" + generateUrl(ds, filter) + "'>" + rowCount + "</a></td><td><a href='" + generateUrl(ds, filter3) + "'>" + publicModified + "</a></td></tr>");
+                    results.append("<tr><td>" + s.getContainer().getPath() + "</td><td>" + ds.getLabel() + "</td><td>" + EmailLinks.link(String.valueOf(rowCount), generateUrl(ds, filter)) + "</td><td>" + EmailLinks.link(String.valueOf(publicModified), generateUrl(ds, filter3)) + "</td></tr>");
                     hasResults = true;
                 }
             }
@@ -242,14 +244,10 @@ public class DataEntrySummary implements NotificationSection
         msg.append("<hr>");
     }
 
-    private String generateUrl(Dataset ds, SimpleFilter filter)
+    private ActionURL generateUrl(Dataset ds, SimpleFilter filter)
     {
-        DetailsURL url = DetailsURL.fromString("/query/executeQuery.view", ds.getContainer());
-        String ret = AppProps.getInstance().getBaseServerUrl() + url.getActionURL().toString();
-        ret += "schemaName=study&query.queryName=" + ds.getName();
-        if (filter != null)
-            ret += "&" + filter.toQueryString("query");
-
-        return ret;
+        ActionURL url = PageFlowUtil.urlProvider(QueryUrls.class).urlExecuteQuery(ds.getContainer(), "study", ds.getName());
+        filter.applyToURL(url, "query");
+        return url;
     }
 }

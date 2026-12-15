@@ -26,6 +26,7 @@ import org.labkey.api.data.Results;
 import org.labkey.api.data.RuntimeSQLException;
 import org.labkey.api.data.TableInfo;
 import org.labkey.api.data.TableSelector;
+import org.labkey.api.ldk.notification.EmailLinks;
 import org.labkey.api.module.Module;
 import org.labkey.api.query.FieldKey;
 import org.labkey.api.query.QueryService;
@@ -139,7 +140,7 @@ public abstract class AbstractDataValidationNotification extends AbstractEHRNoti
         {
             LOG.error("Data validation check '{}' failed in {}", check.title(), c.getPath(), e);
             String message = e.getMessage() != null ? e.getMessage() : e.getClass().getSimpleName();
-            return CheckResult.failed(check, getExecuteQueryUrl(c, check.schemaName(), check.queryName(), null), message);
+            return CheckResult.failed(check, EmailLinks.absolute(getExecuteQueryUrl(c, check.schemaName(), check.queryName(), null)), message);
         }
     }
 
@@ -174,12 +175,12 @@ public abstract class AbstractDataValidationNotification extends AbstractEHRNoti
         }
 
         long total = rows.size() < maxRows ? rows.size() : new TableSelector(ti, columns.values(), null, null).getRowCount();
-        return new CheckResult(check, rows, total, getExecuteQueryUrl(c, check.schemaName(), check.queryName(), null));
+        return new CheckResult(check, rows, total, EmailLinks.absolute(getExecuteQueryUrl(c, check.schemaName(), check.queryName(), null)));
     }
 
     private static String getParticipantUrl(Container c, String id)
     {
-        return new ActionURL("ehr", "participantView", c).addParameter("participantId", id).getURIString();
+        return EmailLinks.absolute(new ActionURL("ehr", "participantView", c).addParameter("participantId", id));
     }
 
     private static String formatValue(Object value, DateFormat dateFormat)
