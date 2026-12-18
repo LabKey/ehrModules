@@ -1,0 +1,26 @@
+<script type="text/javascript" nonce="<%=scriptNonce%>">
+    LABKEY.Utils.onReady(function(){
+        var idField = document.getElementById('reverseDeathDepartureId');
+
+        function reactivate(){
+            var id = idField.value.trim();
+            if (!id){
+                document.getElementById('reverseDeathDepartureError').textContent = 'Enter an animal Id.';
+                return;
+            }
+            window.location = LABKEY.ActionURL.buildURL('ehr', 'reverseDeathDepartureConfirm', null, {id: id});
+        }
+
+        document.getElementById('reverseDeathDepartureForm').onsubmit = function(){ reactivate(); return false; };
+        idField.value = LABKEY.ActionURL.getParameter('id') || '';
+        idField.focus();
+    });
+</script>
+
+<p>Reactivate an animal by reversing its most recent death or departure. The records closed on that date are reopened, and the death or departure record is deleted.</p>
+<form id="reverseDeathDepartureForm" class="form-inline">
+    <label for="reverseDeathDepartureId">Animal Id</label>
+    <input type="text" class="form-control" id="reverseDeathDepartureId" name="id" autocomplete="off">
+    <button type="submit" class="labkey-button" id="reverseDeathDepartureReactivate">Reactivate</button>
+</form>
+<div class="labkey-error" id="reverseDeathDepartureError" role="alert"></div>

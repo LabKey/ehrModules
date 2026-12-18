@@ -101,6 +101,7 @@ import org.labkey.api.security.permissions.UpdatePermission;
 import org.labkey.api.security.roles.FolderAdminRole;
 import org.labkey.api.settings.AppProps;
 import org.labkey.api.study.DatasetTable;
+import org.labkey.api.util.DateUtil;
 import org.labkey.api.util.ExceptionUtil;
 import org.labkey.api.util.GUID;
 import org.labkey.api.util.HtmlStringBuilder;
@@ -128,6 +129,7 @@ import org.labkey.ehr.history.LabworkManager;
 import org.labkey.ehr.pipeline.GeneticCalculationsJob;
 import org.labkey.ehr.pipeline.GeneticCalculationsRunnable;
 import org.labkey.ehr.query.BloodPlotData;
+import org.labkey.ehr.utils.DeathDepartureReversal;
 import org.springframework.validation.BindException;
 import org.springframework.validation.Errors;
 import org.springframework.web.servlet.ModelAndView;
@@ -2315,6 +2317,80 @@ public class EHRController extends SpringActionController
         public void setLivingAnimalsOnly(Boolean livingAnimalsOnly)
         {
             _livingAnimalsOnly = livingAnimalsOnly;
+        }
+    }
+
+    public static class DeathDepartureReversalForm
+    {
+        private String _id;
+
+        public String getId()
+        {
+            return _id;
+        }
+
+        public void setId(String id)
+        {
+            _id = StringUtils.trimToNull(id);
+        }
+    }
+
+    private abstract static class BaseDeathDepartureReversalAction extends MutatingApiAction<DeathDepartureReversalForm>
+    {
+        @Override
+        public void validateForm(DeathDepartureReversalForm form, Errors errors)
+        {
+            if (form.getId() == null)
+                errors.reject(ERROR_MSG, "Enter an animal Id");
+        }
+
+        @Override
+        public ApiResponse execute(DeathDepartureReversalForm form, BindException errors)
+        {
+            DeathDepartureReversal reversal = new DeathDepartureReversal(getContainer(), getUser(), form.getId());
+            DeathDepartureReversal.Event event = reversal.getEvent();
+            if (event == null)
+            {
+                errors.reject(ERROR_MSG, form.getId() + " has no death or departure to reverse");
+                return null;
+            }
+            if (reversal.hasArrivedSince(event))
+            {
+                errors.reject(ERROR_MSG, form.getId() + " has arrived since its " + event.datasetLabel().toLowerCase() + " on " + DateUtil.formatDateTime(getContainer(), event.date()) + ", so it can't be reversed");
+                return null;
+            }
+
+            List<DeathDepartureReversal.ClosedRecords> closedRecords = apply(reversal, event);
+
+            Map<String, Object> ret = new HashMap<>();
+            ret.put("id", form.getId());
+            ret.put("eventLabel", event.datasetLabel());
+            ret.put("eventDate", DateUtil.formatDateTime(getContainer(), event.date()));
+            ret.put("closedRecords", closedRecords.stream().map(records -> Map.of("label", records.datasetLabel(), "count", records.count())).toList());
+            return new ApiSimpleResponse(ret);
+        }
+
+        protected abstract List<DeathDepartureReversal.ClosedRecords> apply(DeathDepartureReversal reversal, DeathDepartureReversal.Event event);
+    }
+
+    // a POST so the preview is never served from a cache after the reversal
+    @RequiresPermission(AdminPermission.class)
+    public static class PreviewDeathDepartureReversalAction extends BaseDeathDepartureReversalAction
+    {
+        @Override
+        protected List<DeathDepartureReversal.ClosedRecords> apply(DeathDepartureReversal reversal, DeathDepartureReversal.Event event)
+        {
+            return reversal.getClosedRecords(event);
+        }
+    }
+
+    @RequiresPermission(AdminPermission.class)
+    public static class ApplyDeathDepartureReversalAction extends BaseDeathDepartureReversalAction
+    {
+        @Override
+        protected List<DeathDepartureReversal.ClosedRecords> apply(DeathDepartureReversal reversal, DeathDepartureReversal.Event event)
+        {
+            return reversal.reverse(event);
         }
     }
 

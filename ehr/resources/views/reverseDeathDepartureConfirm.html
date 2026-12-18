@@ -1,0 +1,87 @@
+<script type="text/javascript" nonce="<%=scriptNonce%>">
+    LABKEY.Utils.onReady(function(){
+        var id = LABKEY.ActionURL.getParameter('id');
+        var startUrl = LABKEY.ActionURL.buildURL('ehr', 'reverseDeathDeparture', null, id ? {id: id} : {});
+
+        function el(elementId){
+            return document.getElementById(elementId);
+        }
+
+        function show(elementId){
+            ['rddLoading', 'rddConfirm', 'rddDone'].forEach(function(section){
+                el(section).hidden = section !== elementId;
+            });
+        }
+
+        function onFailure(error){
+            show(null);
+            el('rddError').textContent = error && error.exception ? error.exception : 'An error occurred.';
+            el('rddBack').hidden = false;
+        }
+
+        function renderRecords(tableId, closedRecords){
+            var body = el(tableId).querySelector('tbody');
+            closedRecords.forEach(function(records){
+                var row = body.insertRow();
+                row.insertCell().textContent = records.label;
+                row.insertCell().textContent = records.count;
+            });
+            el(tableId).hidden = !closedRecords.length;
+        }
+
+        function request(action, success){
+            LABKEY.Ajax.request({
+                url: LABKEY.ActionURL.buildURL('ehr', action + '.api'),
+                method: 'POST',
+                jsonData: {id: id},
+                success: LABKEY.Utils.getCallbackWrapper(success),
+                failure: LABKEY.Utils.getCallbackWrapper(onFailure, null, true)
+            });
+        }
+
+        el('rddBack').href = startUrl;
+        el('rddCancel').onclick = function(){ window.location = startUrl; };
+        el('rddOk').onclick = function(){
+            el('rddOk').disabled = true;
+            el('rddCancel').disabled = true;
+            request('applyDeathDepartureReversal', function(response){
+                el('rddDoneSummary').textContent = 'Reactivated ' + response.id + '. The ' + response.eventLabel.toLowerCase() + ' record from '
+                        + response.eventDate + ' was deleted' + (response.closedRecords.length ? ', and these records were reopened:' : '. No records needed reopening.');
+                renderRecords('rddDoneRecords', response.closedRecords);
+                el('rddHistory').href = LABKEY.ActionURL.buildURL('ehr', 'participantView', null, {participantId: response.id});
+                show('rddDone');
+            });
+        };
+
+        request('previewDeathDepartureReversal', function(response){
+            el('rddSummary').textContent = 'Reactivate ' + response.id + '? Its ' + response.eventLabel.toLowerCase() + ' record from ' + response.eventDate + ' will be deleted'
+                    + (response.closedRecords.length ? ', and these records closed on that date will be reopened:' : '. No records were closed on that date.');
+            renderRecords('rddRecords', response.closedRecords);
+            show('rddConfirm');
+        });
+    });
+</script>
+
+<div id="rddLoading">Loading...</div>
+
+<div id="rddConfirm" hidden>
+    <p id="rddSummary"></p>
+    <table id="rddRecords" class="table table-condensed" style="width: auto;" hidden>
+        <thead><tr><th>Dataset</th><th>Records</th></tr></thead>
+        <tbody></tbody>
+    </table>
+    <button type="button" class="labkey-button" id="rddOk">OK</button>
+    <button type="button" class="labkey-button" id="rddCancel">Cancel</button>
+</div>
+
+<div id="rddDone" hidden>
+    <p id="rddDoneSummary"></p>
+    <table id="rddDoneRecords" class="table table-condensed" style="width: auto;" hidden>
+        <thead><tr><th>Dataset</th><th>Records</th></tr></thead>
+        <tbody></tbody>
+    </table>
+    <a class="labkey-text-link" id="rddHistory">View animal history</a>
+</div>
+
+<div class="labkey-error" id="rddError" role="alert"></div>
+<a class="labkey-text-link" id="rddBack" hidden>Back</a>
