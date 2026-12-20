@@ -118,6 +118,17 @@
                 fieldLabel: 'Room(s)',
                 multiSelect: true,
                 listeners: {
+                    afterrender: function(field){
+                        const room = LABKEY.ActionURL.getParameter('room');
+                        if (!room)
+                            return;
+
+                        // forceSelection drops a value the store hasn't loaded yet
+                        if (field.store.getCount())
+                            field.setValue([room]);
+                        else
+                            field.store.on('load', function(){ field.setValue([room]); }, null, {single: true});
+                    },
                     change: function(field){
                         const areaField = field.up('panel').down('#areaField');
                         areaField.reset();
@@ -130,7 +141,8 @@
                 xtype: 'textfield',
                 helpPopup: 'If included, only records from this cage will be used.  It can be left blank.',
                 fieldLabel: 'Cage',
-                itemId: 'cageField'
+                itemId: 'cageField',
+                value: LABKEY.ActionURL.getParameter('cage')
             }],
             dockedItems: {
                 xtype: 'toolbar',
