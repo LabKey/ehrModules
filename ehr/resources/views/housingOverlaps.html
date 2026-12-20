@@ -245,15 +245,18 @@
                     if ((rooms && rooms.length) || cage) {
                         config.sql += ' WHERE ';
 
+                        // LABKEY.Query.sqlStringLiteral escapes only the first quote
+                        const sqlString = value => "'" + String(value).replace(/'/g, "''") + "'";
+
                         let filterSql = '';
                         if (rooms && rooms.length)
-                            filterSql = 'room IN (' + rooms.map(item => `'${item}'`).join(", ") + ')';
+                            filterSql = 'room IN (' + rooms.map(sqlString).join(", ") + ')';
 
                         if (cage) {
                             if (filterSql)
                                 filterSql += ' AND ';
 
-                            filterSql += "cage = '" + cage + "'";
+                            filterSql += 'cage = ' + sqlString(cage);
                         }
 
                         if (filterSql?.length)
