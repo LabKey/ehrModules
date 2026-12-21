@@ -1324,6 +1324,24 @@ public class EHRController extends SpringActionController
         }
     }
 
+    private static HtmlStringBuilder messageList(String intro, List<String> messages)
+    {
+        HtmlStringBuilder msg = HtmlStringBuilder.of(intro).append(HtmlString.BR).append(HtmlString.BR);
+        messages.forEach(message -> msg.append("\t").append(message).append(HtmlString.BR));
+        return msg;
+    }
+
+    private static HtmlView confirmChangesView(String intro, List<String> messages)
+    {
+        HtmlStringBuilder msg = messageList(intro, messages);
+        if (!messages.isEmpty())
+            msg.append(HtmlString.BR).append("Do you want to make these changes?");
+        else
+            msg.append("There are no changes to be made");
+
+        return new HtmlView(msg);
+    }
+
     @RequiresPermission(AdminPermission.class)
     public static class EnsureDatasetPropertiesAction extends ConfirmAction<EnsureDatasetPropertiesForm>
     {
@@ -1342,21 +1360,8 @@ public class EHRController extends SpringActionController
         @Override
         public ModelAndView getConfirmView(EnsureDatasetPropertiesForm form, BindException errors)
         {
-            HtmlStringBuilder msg = HtmlStringBuilder.of("The EHR expects certain columns to be present on all datasets.  The following changes will be made:")
-                .append(HtmlString.BR).append(HtmlString.BR);
-
             List<String> messages = EHRManager.get().ensureDatasetPropertyDescriptors(getContainer(), getUser(), false, form.isRebuildIndexes());
-            for (String message : messages)
-            {
-                msg.append("\t").append(message).append(HtmlString.BR);
-            }
-
-            if (!messages.isEmpty())
-                msg.append(HtmlString.BR).append("Do you want to make these changes?");
-            else
-                msg.append("There are no changes to be made");
-
-            return new HtmlView(msg);
+            return confirmChangesView("The EHR expects certain columns to be present on all datasets.  The following changes will be made:", messages);
         }
 
         @Override
@@ -1385,21 +1390,8 @@ public class EHRController extends SpringActionController
         @Override
         public ModelAndView getConfirmView(Object form, BindException errors)
         {
-            HtmlStringBuilder msg = HtmlStringBuilder.of("The EHR expects certain QCStates to exist in the study.  The following QCStates will be added:")
-                .append(HtmlString.BR).append(HtmlString.BR);
-
             List<String> messages = EHRManager.get().ensureStudyQCStates(getContainer(), getUser(), false);
-            for (String message : messages)
-            {
-                msg.append("\t").append(message).append(HtmlString.BR);
-            }
-
-            if (!messages.isEmpty())
-                msg.append(HtmlString.BR).append("Do you want to make these changes?");
-            else
-                msg.append("There are no changes to be made");
-
-            return new HtmlView(msg);
+            return confirmChangesView("The EHR expects certain QCStates to exist in the study.  The following QCStates will be added:", messages);
         }
 
         @Override
@@ -1426,14 +1418,8 @@ public class EHRController extends SpringActionController
         @Override
         public ModelAndView getView(Object form, BindException errors)
         {
-            HtmlStringBuilder msg = HtmlStringBuilder.of("For each dataset, we expect to find a trigger script and .query.xml file.  The following datasets lack one or more of these:")
-                .append(HtmlString.BR).append(HtmlString.BR);
-
             List<String> messages = EHRManager.get().verifyDatasetResources(getContainer(), getUser());
-            for (String message : messages)
-            {
-                msg.append("\t").append(message).append(HtmlString.BR);
-            }
+            HtmlStringBuilder msg = messageList("For each dataset, we expect to find a trigger script and .query.xml file.  The following datasets lack one or more of these:", messages);
 
             if (messages.isEmpty())
                 msg.append("There are no missing files");
