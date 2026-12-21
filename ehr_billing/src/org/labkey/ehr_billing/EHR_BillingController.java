@@ -158,7 +158,7 @@ public class EHR_BillingController extends SpringActionController
 
             msg.startTag("p").append("Are you sure you want to do this?");
 
-            return new HtmlView(msg.getHtmlString());
+            return new HtmlView(msg);
         }
 
         @Override
