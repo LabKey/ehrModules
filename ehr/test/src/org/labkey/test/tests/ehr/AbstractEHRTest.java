@@ -35,9 +35,11 @@ import org.labkey.test.TestFileUtils;
 import org.labkey.test.TestProperties;
 import org.labkey.test.TestTimeoutException;
 import org.labkey.test.WebTestHelper;
+import org.labkey.test.components.ext4.Window;
 import org.labkey.test.pages.ehr.AnimalHistoryPage;
 import org.labkey.test.util.AdvancedSqlTest;
 import org.labkey.test.util.ApiPermissionsHelper;
+import org.labkey.test.util.DataRegionTable;
 import org.labkey.test.util.Ext4Helper;
 import org.labkey.test.util.LogMethod;
 import org.labkey.test.util.LoggedParam;
@@ -47,6 +49,7 @@ import org.labkey.test.util.ehr.EHRClientAPIHelper;
 import org.labkey.test.util.ehr.EHRTestHelper;
 import org.labkey.test.util.ext4cmp.Ext4CmpRef;
 import org.labkey.test.util.ext4cmp.Ext4FieldRef;
+import org.openqa.selenium.NoSuchElementException;
 import org.openqa.selenium.WebElement;
 import org.openqa.selenium.support.ui.ExpectedConditions;
 
@@ -1109,6 +1112,45 @@ abstract public class AbstractEHRTest extends BaseWebDriverTest implements Advan
     {
         waitForFormValidationToSettle();
         waitAndClick(Ext4Helper.Locators.ext4Button(text).withClass("ehr-dataentrybtn").withoutClass("x4-item-disabled"));
+    }
+
+    protected void submitForm(String buttonText, String windowTitle)
+    {
+        submitForm(buttonText, windowTitle, true);
+    }
+
+    protected void submitForm(String buttonText, String windowTitle, boolean expectNavigation)
+    {
+        waitForFormValidationToClear();
+        Locator submitFinalBtn = Locator.linkWithText(buttonText);
+        shortWait().until(ExpectedConditions.elementToBeClickable(submitFinalBtn));
+        Window<?> msgWindow;
+        try
+        {
+            submitFinalBtn.findElement(getDriver()).click();
+            msgWindow = new Window.WindowFinder(this.getDriver()).withTitleContaining(windowTitle).waitFor();
+        }
+        catch (NoSuchElementException e)
+        {
+            //retry
+            sleep(500);
+            submitFinalBtn.findElement(getDriver()).click();
+            msgWindow = new Window.WindowFinder(this.getDriver()).withTitleContaining(windowTitle).waitFor();
+        }
+        // a successful save navigates to the form's success URL, but a refused one leaves the browser on the form,
+        // so only the former can wait for a page load
+        if (expectNavigation)
+            msgWindow.clickButton("Yes");
+        else
+            msgWindow.clickButton("Yes", 0);
+    }
+
+    protected void verifyRowCreated(String schema, String query, String animalId, int rowCount)
+    {
+        goToSchemaBrowser();
+        DataRegionTable table = viewQueryData(schema, query);
+        table.setFilter("Id", "Equals", animalId);
+        Assert.assertEquals("Record not created in " + schema + "." + query, rowCount, table.getDataRowCount());
     }
 
     /**

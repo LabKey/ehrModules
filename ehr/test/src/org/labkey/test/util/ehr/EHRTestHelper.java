@@ -47,6 +47,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
+import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
 import static org.labkey.test.BaseWebDriverTest.WAIT_FOR_JAVASCRIPT;
 import static org.labkey.test.BaseWebDriverTest.WAIT_FOR_PAGE;
@@ -263,6 +264,24 @@ public class EHRTestHelper
         _test.waitAndClickAndWait(Ext4Helper.Locators.windowButton("Discard Form", "Yes"));
 
         _test.waitForElement(Locator.tagWithText("a", "Enter New Data"));
+    }
+
+    public void lockForm()
+    {
+        Locator.XPathLocator lockBtn = Ext4Helper.Locators.ext4Button("Lock Entry");
+        Locator.XPathLocator unlockBtn = Ext4Helper.Locators.ext4Button("Unlock Entry");
+        try
+        {
+            log("Locking the entry");
+            _test.waitForElement(lockBtn);
+            lockBtn.findElement(_test.getDriver()).click();
+            _test.waitForElementToDisappear(lockBtn);
+            assertTrue("Entry did not lock", _test.isElementPresent(unlockBtn));
+        }
+        catch (NoSuchElementException e)
+        {
+            log("Form is already unlocked");
+        }
     }
 
     public void submitFinalTaskForm()
