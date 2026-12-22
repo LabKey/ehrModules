@@ -118,6 +118,26 @@
                 fieldLabel: 'Room(s)',
                 multiSelect: true,
                 listeners: {
+                    afterrender: function(field){
+                        const room = LABKEY.ActionURL.getParameter('room');
+                        if (!room)
+                            return;
+
+                        // forceSelection drops a value the store lacks, and the store omits disabled rooms
+                        const selectRoom = function(){
+                            // case-insensitive exact match
+                            const match = field.store.findRecord('room', room, 0, false, false, true);
+                            if (!match)
+                                field.store.add({room: room});
+
+                            field.setValue([match ? match.get('room') : room]);
+                        };
+
+                        if (field.store.getCount())
+                            selectRoom();
+                        else
+                            field.store.on('load', selectRoom, null, {single: true});
+                    },
                     change: function(field){
                         const areaField = field.up('panel').down('#areaField');
                         areaField.reset();
@@ -130,7 +150,8 @@
                 xtype: 'textfield',
                 helpPopup: 'If included, only records from this cage will be used.  It can be left blank.',
                 fieldLabel: 'Cage',
-                itemId: 'cageField'
+                itemId: 'cageField',
+                value: LABKEY.ActionURL.getParameter('cage')
             }],
             dockedItems: {
                 xtype: 'toolbar',
@@ -233,15 +254,18 @@
                     if ((rooms && rooms.length) || cage) {
                         config.sql += ' WHERE ';
 
+                        // LABKEY.Query.sqlStringLiteral escapes only the first quote
+                        const sqlString = value => "'" + String(value).replace(/'/g, "''") + "'";
+
                         let filterSql = '';
                         if (rooms && rooms.length)
-                            filterSql = 'room IN (' + rooms.map(item => `'${item}'`).join(", ") + ')';
+                            filterSql = 'room IN (' + rooms.map(sqlString).join(", ") + ')';
 
                         if (cage) {
                             if (filterSql)
                                 filterSql += ' AND ';
 
-                            filterSql += "cage = '" + cage + "'";
+                            filterSql += 'cage = ' + sqlString(cage);
                         }
 
                         if (filterSql?.length)
