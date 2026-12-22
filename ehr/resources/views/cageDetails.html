@@ -22,6 +22,10 @@ Ext4.onReady(function (){
         style: 'padding-bottom: 20px;'
     },{
         tag: 'div',
+        id :'reports_' + webpart.wrapperDivId,
+        style: 'padding-bottom: 20px;'
+    },{
+        tag: 'div',
         id :'allAnimals_' + webpart.wrapperDivId
     }];
 
@@ -82,6 +86,25 @@ Ext4.onReady(function (){
         filterArray: filterArray2,
         sort: '-Date'
      }).render('activeAnimals_' + webpart.wrapperDivId);
+
+    var overlapParams = {room: LABKEY.ActionURL.getParameter('room')};
+    if (LABKEY.ActionURL.getParameter('cage'))
+        overlapParams.cage = LABKEY.ActionURL.getParameter('cage');
+
+    Ext4.create('LDK.panel.WebpartPanel', {
+        title: 'Other Reports',
+        items: [{
+            xtype: 'ldk-navpanel',
+            sections: [{
+                header: null,
+                items: [{
+                    name: 'Find Animals Housed In This Room At A Specific Time',
+                    url: LABKEY.ActionURL.buildURL('ehr', 'housingOverlaps', null, overlapParams)
+                }]
+            }]
+        }],
+        renderTo: 'reports_' + webpart.wrapperDivId
+    });
 });
 
 </script>
