@@ -165,7 +165,7 @@ public class EHRTestHelper
         return grid;
     }
 
-    public Locator getDataEntryButton(String text)
+    public Locator.XPathLocator getDataEntryButton(String text)
     {
         return Ext4Helper.Locators.ext4Button(text).withClass("ehr-dataentrybtn");
     }
@@ -286,22 +286,32 @@ public class EHRTestHelper
 
     public void submitFinalTaskForm()
     {
-        Locator submitFinalBtn = Locator.linkWithText("Submit Final");
-        _test.shortWait().until(ExpectedConditions.elementToBeClickable(submitFinalBtn));
+        submitForm("Submit Final", "Finalize", true);
+    }
+
+    public void submitForm(String buttonText, String windowTitle, boolean expectNavigation)
+    {
+        Locator submitBtn = Locator.linkWithText(buttonText);
+        _test.shortWait().until(ExpectedConditions.elementToBeClickable(submitBtn));
         Window<?> msgWindow;
         try
         {
-            submitFinalBtn.findElement(_test.getDriver()).click();
-            msgWindow = new Window.WindowFinder(_test.getDriver()).withTitleContaining("Finalize").waitFor();
+            submitBtn.findElement(_test.getDriver()).click();
+            msgWindow = new Window.WindowFinder(_test.getDriver()).withTitleContaining(windowTitle).waitFor();
         }
         catch (NoSuchElementException e)
         {
             //retry
-            _test.sleep(500);
-            submitFinalBtn.findElement(_test.getDriver()).click();
-            msgWindow = new Window.WindowFinder(_test.getDriver()).withTitleContaining("Finalize").waitFor();
+            BaseWebDriverTest.sleep(500);
+            submitBtn.findElement(_test.getDriver()).click();
+            msgWindow = new Window.WindowFinder(_test.getDriver()).withTitleContaining(windowTitle).waitFor();
         }
-        msgWindow.clickButton("Yes");
+        // a successful save navigates to the form's success URL, but a refused one leaves the browser on the form,
+        // so only the former can wait for a page load
+        if (expectNavigation)
+            msgWindow.clickButton("Yes");
+        else
+            msgWindow.clickButton("Yes", 0);
     }
 
     public void verifyAllReportTabs(ParticipantViewPage participantView)

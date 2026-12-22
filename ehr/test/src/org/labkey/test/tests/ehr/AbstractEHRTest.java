@@ -37,6 +37,7 @@ import org.labkey.test.TestTimeoutException;
 import org.labkey.test.WebTestHelper;
 import org.labkey.test.components.ext4.Window;
 import org.labkey.test.pages.ehr.AnimalHistoryPage;
+import org.labkey.test.pages.ehr.EnterDataPage;
 import org.labkey.test.util.AdvancedSqlTest;
 import org.labkey.test.util.ApiPermissionsHelper;
 import org.labkey.test.util.DataRegionTable;
@@ -49,7 +50,6 @@ import org.labkey.test.util.ehr.EHRClientAPIHelper;
 import org.labkey.test.util.ehr.EHRTestHelper;
 import org.labkey.test.util.ext4cmp.Ext4CmpRef;
 import org.labkey.test.util.ext4cmp.Ext4FieldRef;
-import org.openqa.selenium.NoSuchElementException;
 import org.openqa.selenium.WebElement;
 import org.openqa.selenium.support.ui.ExpectedConditions;
 
@@ -64,6 +64,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.BooleanSupplier;
 
 import static org.junit.Assert.assertNull;
@@ -88,9 +89,15 @@ abstract public class AbstractEHRTest extends BaseWebDriverTest implements Advan
     // A submit waits longer than a field edit: the whole form has to go quiet, not one message
     private static final int FORM_ERROR_SUMMARY_TIMEOUT = 30000;
 
-    // A form field's value as held by its bound record; dates as yyyy-MM-dd
+    // DataBind buffers field changes for 100 ms before copying them into the record
+    private static final int DATA_BIND_BUFFER = 200;
+
+    // A window not open by then means the click was dropped
+    private static final int WINDOW_AFTER_CLICK_TIMEOUT = 5000;
+
+    // A form field's value as held by its bound record; dates in the Ext format passed as arguments[0]
     private static final String BOUND_VALUE_SCRIPT = "var form = this.up('form'); var rec = form && form.getBoundRecord ? form.getBoundRecord() : null;" +
-            "var v = rec ? rec.get(this.name) : null; return Ext4.isDate(v) ? Ext4.Date.format(v, 'Y-m-d') : (v == null ? null : String(v));";
+            "var v = rec ? rec.get(this.name) : null; return Ext4.isDate(v) ? Ext4.Date.format(v, arguments[0]) : (v == null ? null : String(v));";
 
     public static final String PROJECT_ID = "640991"; // project with one participant
     public static final String PROJECT_ID_2 = "123456";
@@ -1093,25 +1100,53 @@ abstract public class AbstractEHRTest extends BaseWebDriverTest implements Advan
         waitFor(this::isFormValidationQuiet, "Form validation did not settle", WAIT_FOR_JAVASCRIPT);
     }
 
-    /** DataBind copies a field into its record 100 ms after a change, and a validation response landing in between writes the record's old value back, so set it until the record keeps it. */
+    /** Sets a field by label; dates as yyyy-MM-dd. */
     protected void setBoundFieldValue(String section, String fieldLabel, String value)
     {
         Ext4FieldRef field = _helper.getExt4FieldForFormSection(section, fieldLabel);
         Assert.assertNotNull("No '" + fieldLabel + "' field in section '" + section + "'", field);
-        waitFor(() -> {
-            waitForFormValidationToSettle();
-            if (value.equals(field.getFnEval(BOUND_VALUE_SCRIPT)))
-                return true;
-            field.setValue(value);
-            return false;
-        }, "'" + fieldLabel + "' in '" + section + "' did not keep its value: " + value, WAIT_FOR_JAVASCRIPT);
+        setBoundFieldValue(field, value, "Y-m-d");
     }
 
-    /** The form disables its submit buttons while validation is in flight, and a click on a disabled Ext button is silently dropped. */
-    protected void clickEnabledDataEntryButton(String text)
+    /**
+     * DataBind copies a field into its record 100 ms after a change, and a validation response landing in between writes the record's old value back, so set it until the record keeps it.
+     * @param extDateFormat Ext format that a date field's value is given in
+     */
+    protected void setBoundFieldValue(Ext4FieldRef field, String value, String extDateFormat)
     {
-        waitForFormValidationToSettle();
-        waitAndClick(Ext4Helper.Locators.ext4Button(text).withClass("ehr-dataentrybtn").withoutClass("x4-item-disabled"));
+        AtomicBoolean retry = new AtomicBoolean();
+        waitFor(() -> {
+            waitForFormValidationToSettle();
+            if (value.equals(field.getFnEval(BOUND_VALUE_SCRIPT, extDateFormat)))
+                return true;
+            // A focused field isn't reverted with its record, and setValue to the value it shows fires no change, so clear it first
+            field.getFnEval((retry.get() ? "this.setValue(null);" : "") + "this.setValue(arguments[0]);", value);
+            retry.set(true);
+            // Re-setting before DataBind's buffered change lands would restart its buffer
+            sleep(DATA_BIND_BUFFER);
+            return false;
+        }, "'" + field.getEval("fieldLabel") + "' did not keep its value: " + value, WAIT_FOR_JAVASCRIPT);
+    }
+
+    /** A click on a button disabled by in-flight validation is dropped, and an edit's validation starts only after DataBind's buffer, so click until the window opens. */
+    protected Window<?> clickDataEntryButtonForWindow(String buttonText, String windowTitle)
+    {
+        Locator enabledButton = _helper.getDataEntryButton(buttonText).withoutClass("x4-item-disabled");
+        Window.WindowFinder windowFinder = new Window.WindowFinder(getDriver()).withTitle(windowTitle);
+        waitFor(() -> {
+            waitForFormValidationToSettle();
+            WebElement button = enabledButton.findElementOrNull(getDriver());
+            if (button != null)
+                button.click();
+            return waitFor(() -> windowFinder.findOrNull() != null, WINDOW_AFTER_CLICK_TIMEOUT);
+        }, "'" + buttonText + "' did not open '" + windowTitle + "'", WAIT_FOR_PAGE);
+        return windowFinder.find();
+    }
+
+    protected void openDataEntryForm(String formLink)
+    {
+        EnterDataPage.beginAt(this, getContainerPath());
+        waitAndClickAndWait(Locator.linkWithText(formLink));
     }
 
     protected void submitForm(String buttonText, String windowTitle)
@@ -1122,27 +1157,7 @@ abstract public class AbstractEHRTest extends BaseWebDriverTest implements Advan
     protected void submitForm(String buttonText, String windowTitle, boolean expectNavigation)
     {
         waitForFormValidationToClear();
-        Locator submitFinalBtn = Locator.linkWithText(buttonText);
-        shortWait().until(ExpectedConditions.elementToBeClickable(submitFinalBtn));
-        Window<?> msgWindow;
-        try
-        {
-            submitFinalBtn.findElement(getDriver()).click();
-            msgWindow = new Window.WindowFinder(this.getDriver()).withTitleContaining(windowTitle).waitFor();
-        }
-        catch (NoSuchElementException e)
-        {
-            //retry
-            sleep(500);
-            submitFinalBtn.findElement(getDriver()).click();
-            msgWindow = new Window.WindowFinder(this.getDriver()).withTitleContaining(windowTitle).waitFor();
-        }
-        // a successful save navigates to the form's success URL, but a refused one leaves the browser on the form,
-        // so only the former can wait for a page load
-        if (expectNavigation)
-            msgWindow.clickButton("Yes");
-        else
-            msgWindow.clickButton("Yes", 0);
+        _helper.submitForm(buttonText, windowTitle, expectNavigation);
     }
 
     protected void verifyRowCreated(String schema, String query, String animalId, int rowCount)
