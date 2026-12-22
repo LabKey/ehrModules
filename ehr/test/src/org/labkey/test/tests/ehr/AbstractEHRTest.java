@@ -85,6 +85,10 @@ abstract public class AbstractEHRTest extends BaseWebDriverTest implements Advan
     // A submit waits longer than a field edit: the whole form has to go quiet, not one message
     private static final int FORM_ERROR_SUMMARY_TIMEOUT = 30000;
 
+    // A form field's value as held by its bound record; dates as yyyy-MM-dd
+    private static final String BOUND_VALUE_SCRIPT = "var form = this.up('form'); var rec = form && form.getBoundRecord ? form.getBoundRecord() : null;" +
+            "var v = rec ? rec.get(this.name) : null; return Ext4.isDate(v) ? Ext4.Date.format(v, 'Y-m-d') : (v == null ? null : String(v));";
+
     public static final String PROJECT_ID = "640991"; // project with one participant
     public static final String PROJECT_ID_2 = "123456";
     public static final String DUMMY_PROTOCOL = "dummyprotocol"; // need a protocol to create table entry
@@ -1084,6 +1088,27 @@ abstract public class AbstractEHRTest extends BaseWebDriverTest implements Advan
     protected void waitForFormValidationToSettle()
     {
         waitFor(this::isFormValidationQuiet, "Form validation did not settle", WAIT_FOR_JAVASCRIPT);
+    }
+
+    /** DataBind copies a field into its record 100 ms after a change, and a validation response landing in between writes the record's old value back, so set it until the record keeps it. */
+    protected void setBoundFieldValue(String section, String fieldLabel, String value)
+    {
+        Ext4FieldRef field = _helper.getExt4FieldForFormSection(section, fieldLabel);
+        Assert.assertNotNull("No '" + fieldLabel + "' field in section '" + section + "'", field);
+        waitFor(() -> {
+            waitForFormValidationToSettle();
+            if (value.equals(field.getFnEval(BOUND_VALUE_SCRIPT)))
+                return true;
+            field.setValue(value);
+            return false;
+        }, "'" + fieldLabel + "' in '" + section + "' did not keep its value: " + value, WAIT_FOR_JAVASCRIPT);
+    }
+
+    /** The form disables its submit buttons while validation is in flight, and a click on a disabled Ext button is silently dropped. */
+    protected void clickEnabledDataEntryButton(String text)
+    {
+        waitForFormValidationToSettle();
+        waitAndClick(Ext4Helper.Locators.ext4Button(text).withClass("ehr-dataentrybtn").withoutClass("x4-item-disabled"));
     }
 
     /**
