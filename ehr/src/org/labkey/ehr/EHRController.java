@@ -20,12 +20,12 @@ import jakarta.servlet.http.HttpServletRequest;
 import org.apache.commons.lang3.StringUtils;
 import org.apache.logging.log4j.Logger;
 import org.jetbrains.annotations.NotNull;
+import org.json.JSONArray;
+import org.json.JSONObject;
 import org.junit.AfterClass;
 import org.junit.Assert;
 import org.junit.BeforeClass;
 import org.junit.Test;
-import org.json.JSONArray;
-import org.json.JSONObject;
 import org.labkey.api.action.ApiResponse;
 import org.labkey.api.action.ApiSimpleResponse;
 import org.labkey.api.action.ConfirmAction;
@@ -103,6 +103,7 @@ import org.labkey.api.settings.AppProps;
 import org.labkey.api.study.DatasetTable;
 import org.labkey.api.util.ExceptionUtil;
 import org.labkey.api.util.GUID;
+import org.labkey.api.util.HtmlString;
 import org.labkey.api.util.HtmlStringBuilder;
 import org.labkey.api.util.JunitUtil;
 import org.labkey.api.util.PageFlowUtil;
@@ -230,7 +231,10 @@ public class EHRController extends SpringActionController
         @Override
         public ModelAndView getConfirmView(CacheLivingAnimalsForm form, BindException errors)
         {
-            return new HtmlView("This action will force the EHR to cache demographics data on all " + (form.isIncludeAll() ? "" : "living") + " animals, and log errors if there is an existing record that does not match the current record.  This can save significant time during data entry or other screens.  Do you want to do this?<br><br>");
+            HtmlStringBuilder html = HtmlStringBuilder.of("This action will force the EHR to cache demographics data on all " + (form.isIncludeAll() ? "" : "living") + " animals, and log errors if there is an existing record that does not match the current record. This can save significant time during data entry or other screens. Do you want to do this?")
+                .append(HtmlString.BR)
+                .append(HtmlString.BR);
+            return new HtmlView(html);
         }
 
         @Override
@@ -259,7 +263,10 @@ public class EHRController extends SpringActionController
         @Override
         public ModelAndView getConfirmView(Object form, BindException errors)
         {
-            return new HtmlView("This action will cause the EHR to populate several cached items used in data entry, such as reference tables.  Do you want to do this?<br><br>");
+            HtmlStringBuilder html = HtmlStringBuilder.of("This action will cause the EHR to populate several cached items used in data entry, such as reference tables. Do you want to do this?")
+                .append(HtmlString.BR)
+                .append(HtmlString.BR);
+            return new HtmlView(html);
         }
 
         @Override
@@ -1317,6 +1324,24 @@ public class EHRController extends SpringActionController
         }
     }
 
+    private static HtmlStringBuilder messageList(String intro, List<String> messages)
+    {
+        HtmlStringBuilder msg = HtmlStringBuilder.of(intro).append(HtmlString.BR).append(HtmlString.BR);
+        messages.forEach(message -> msg.append("\t").append(message).append(HtmlString.BR));
+        return msg;
+    }
+
+    private static HtmlView confirmChangesView(String intro, List<String> messages)
+    {
+        HtmlStringBuilder msg = messageList(intro, messages);
+        if (!messages.isEmpty())
+            msg.append(HtmlString.BR).append("Do you want to make these changes?");
+        else
+            msg.append("There are no changes to be made");
+
+        return new HtmlView(msg);
+    }
+
     @RequiresPermission(AdminPermission.class)
     public static class EnsureDatasetPropertiesAction extends ConfirmAction<EnsureDatasetPropertiesForm>
     {
@@ -1335,21 +1360,8 @@ public class EHRController extends SpringActionController
         @Override
         public ModelAndView getConfirmView(EnsureDatasetPropertiesForm form, BindException errors)
         {
-            StringBuilder msg = new StringBuilder();
-            msg.append("The EHR expects certain columns to be present on all datasets.  The following changes will be made:<br><br>");
-
             List<String> messages = EHRManager.get().ensureDatasetPropertyDescriptors(getContainer(), getUser(), false, form.isRebuildIndexes());
-            for (String message : messages)
-            {
-                msg.append("\t").append(message).append("<br>");
-            }
-
-            if (!messages.isEmpty())
-                msg.append("<br>Do you want to make these changes?");
-            else
-                msg.append("There are no changes to be made");
-
-            return new HtmlView(msg.toString());
+            return confirmChangesView("The EHR expects certain columns to be present on all datasets.  The following changes will be made:", messages);
         }
 
         @Override
@@ -1378,21 +1390,8 @@ public class EHRController extends SpringActionController
         @Override
         public ModelAndView getConfirmView(Object form, BindException errors)
         {
-            StringBuilder msg = new StringBuilder();
-            msg.append("The EHR expects certain QCStates to exist in the study.  The following QCStates will be added:<br><br>");
-
             List<String> messages = EHRManager.get().ensureStudyQCStates(getContainer(), getUser(), false);
-            for (String message : messages)
-            {
-                msg.append("\t").append(message).append("<br>");
-            }
-
-            if (!messages.isEmpty())
-                msg.append("<br>Do you want to make these changes?");
-            else
-                msg.append("There are no changes to be made");
-
-            return new HtmlView(msg.toString());
+            return confirmChangesView("The EHR expects certain QCStates to exist in the study.  The following QCStates will be added:", messages);
         }
 
         @Override
@@ -1419,19 +1418,13 @@ public class EHRController extends SpringActionController
         @Override
         public ModelAndView getView(Object form, BindException errors)
         {
-            StringBuilder msg = new StringBuilder();
-            msg.append("For each dataset, we expect to find a trigger script and .query.xml file.  The following datasets lack one or more of these:<br><br>");
-
             List<String> messages = EHRManager.get().verifyDatasetResources(getContainer(), getUser());
-            for (String message : messages)
-            {
-                msg.append("\t").append(message).append("<br>");
-            }
+            HtmlStringBuilder msg = messageList("For each dataset, we expect to find a trigger script and .query.xml file.  The following datasets lack one or more of these:", messages);
 
             if (messages.isEmpty())
                 msg.append("There are no missing files");
 
-            return new HtmlView(msg.toString());
+            return new HtmlView(msg);
         }
 
         @Override
@@ -2448,7 +2441,7 @@ public class EHRController extends SpringActionController
         public ModelAndView getConfirmView(Object form, BindException errors) throws Exception
         {
             //NOTE: consider allowing moduleName as a URL param?
-            List<String> msgs = new ArrayList<>();
+            List<HtmlString> msgs = new ArrayList<>();
             for (Module module : EHRService.get().getRegisteredModules())
             {
                 if (!getContainer().getActiveModules().contains(module))
@@ -2456,29 +2449,35 @@ public class EHRController extends SpringActionController
                     continue;
                 }
 
-                msgs.add("Validating using the datasets.xml file from module: " + module.getName() + ":<br>");
+                msgs.add(HtmlStringBuilder.of("Validating using the datasets.xml file from module: " + module.getName() + ":").append(HtmlString.BR).getHtmlString());
 
                 FileResource resource = (FileResource) module.getModuleResolver().lookup(Path.parse("referenceStudy/datasets/datasets_metadata.xml"));
                 if (resource == null || !resource.getFile().exists())
                 {
-                    msgs.add("dataset XML not found in module.  expected: referenceStudy/datasets/datasets_metadata.xml");
+                    msgs.add(HtmlString.of("dataset XML not found in module.  expected: referenceStudy/datasets/datasets_metadata.xml"));
                     continue;
                 }
 
                 List<String> moduleMsgs = EHRManager.get().validateDatasetCols(getContainer(), getUser(), resource.getFile());
                 if (moduleMsgs.isEmpty())
                 {
-                    msgs.add("No discrepanies found");
+                    msgs.add(HtmlString.of("No discrepanies found"));
                 }
                 else
                 {
-                    msgs.addAll(moduleMsgs);
+                    moduleMsgs.forEach(msg -> msgs.add(HtmlString.of(msg)));
                 }
 
-                msgs.add("<hr>");
+                msgs.add(HtmlString.unsafe("<hr>"));
             }
 
-            return new HtmlView("This action will compare the columns in the study datasets against those expected in the reference XML file.  " + (msgs.isEmpty() ? "No problems were found." : "The following discrepancies were found:<br><br> " + StringUtils.join(msgs, "<br>")));
+            HtmlStringBuilder html = HtmlStringBuilder.of("This action will compare the columns in the study datasets against those expected in the reference XML file.  ");
+            if (msgs.isEmpty())
+                html.append("No problems were found.");
+            else
+                html.append("The following discrepancies were found:").append(HtmlString.BR).append(HtmlString.BR).append(HtmlString.join(msgs, HtmlString.BR));
+
+            return new HtmlView(html);
         }
 
         @Override
