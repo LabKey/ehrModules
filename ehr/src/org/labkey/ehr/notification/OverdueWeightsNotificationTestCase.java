@@ -16,10 +16,8 @@
 package org.labkey.ehr.notification;
 
 import org.apache.commons.lang3.time.DateUtils;
-import org.junit.After;
 import org.junit.Test;
 import org.labkey.api.data.Container;
-import org.labkey.api.data.SimpleFilter;
 import org.labkey.api.data.Table;
 import org.labkey.api.data.TableInfo;
 import org.labkey.api.exp.PropertyType;
@@ -70,11 +68,6 @@ public class OverdueWeightsNotificationTestCase extends AbstractEHRStudyTestCase
 
     private Container _container;
     private long _qcState;
-
-    private static TableInfo getRoomsTable()
-    {
-        return EHRSchema.getInstance().getEHRLookupsSchema().getTable("rooms");
-    }
 
     private UserSchema getStudySchema()
     {
@@ -150,7 +143,7 @@ public class OverdueWeightsNotificationTestCase extends AbstractEHRStudyTestCase
         Module ehr = ModuleLoader.getInstance().getModule(EHRModule.class);
         activateModules(_container, ehr);
         ehr.getModuleProperties().get(EHRManager.EHRStudyContainerPropName).saveValue(getAdmin(), _container, _container.getPath());
-        Table.insert(getAdmin(), getRoomsTable(), new HashMap<>(Map.of("room", ROOM, "area", AREA, "container", _container.getId())));
+        Table.insert(getAdmin(), EHRSchema.getInstance().getEHRLookupsSchema().getTable("rooms"), new HashMap<>(Map.of("room", ROOM, "area", AREA, "container", _container.getId())));
         applyEHRCustomizer("Demographics");
         applyEHRCustomizer("housing");
 
@@ -158,14 +151,6 @@ public class OverdueWeightsNotificationTestCase extends AbstractEHRStudyTestCase
         CustomView view = getStudySchema().getQueryDefForTable("Demographics").createSharedCustomView("Weight Detail");
         view.setColumns(Stream.of("Id", "Id/curLocation/Area", "Id/curLocation/Room", "Id/curLocation/Cage", "Id/MostRecentWeight/DaysSinceWeight").map(FieldKey::fromString).toList());
         view.save(getAdmin(), null);
-    }
-
-    @After
-    public void deleteRooms()
-    {
-        // EHR has no container listener to delete these
-        if (_container != null)
-            Table.delete(getRoomsTable(), SimpleFilter.createContainerFilter(_container));
     }
 
     @Test
