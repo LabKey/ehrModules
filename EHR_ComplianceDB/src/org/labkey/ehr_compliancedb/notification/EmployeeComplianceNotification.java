@@ -93,9 +93,7 @@ public class EmployeeComplianceNotification extends AbstractNotification
     @Override
     public HtmlString getHtmlBody(Container c, User u)
     {
-        HtmlStringBuilder msg = HtmlStringBuilder.of();
-        Date now = new Date();
-        msg.unsafeAppend("The following individuals have been added to the PRIMe Training database.<p>");
+        HtmlStringBuilder msg = HtmlStringBuilder.unsafe("The following individuals have been added to the PRIMe Training database.<p>");
 
         EmployeeComplianceNotification(c, u, msg, new Date());
 
@@ -112,9 +110,9 @@ public class EmployeeComplianceNotification extends AbstractNotification
         UserSchema schema = QueryService.get().getUserSchema(u, c, "ehr_compliancedb");
         if (schema == null)
         {
-            msg.append("Could not find EHR_ComplainceDB schema in folder ");
-            msg.append(c.getPath());
-            msg.append(" - is the module enabled?");
+            msg.append("Could not find EHR_ComplainceDB schema in folder ")
+                .append(c.getPath())
+                .append(" - is the module enabled?");
             return;
         }
         TableInfo ti = schema.getTable("employees");
@@ -142,8 +140,8 @@ public class EmployeeComplianceNotification extends AbstractNotification
         else
         {
                  //Create header information on this report
-            msg.unsafeAppend("<table border=1 style='border-collapse: collapse;'>");
-            msg.unsafeAppend("<tr style='font-weight: bold;'><td>Employee ID</td><td>First Name</td><td>Last Name</td><td>Category</td><td>Unit</td><td>Supervisor</td><td>Location</td></tr>\n");
+            msg.unsafeAppend("<table border=1 style='border-collapse: collapse;'>")
+                .unsafeAppend("<tr style='font-weight: bold;'><td>Employee ID</td><td>First Name</td><td>Last Name</td><td>Category</td><td>Unit</td><td>Supervisor</td><td>Location</td></tr>\n");
 
 
             ts.forEach(new Selector.ForEachBlock<>()
@@ -151,8 +149,7 @@ public class EmployeeComplianceNotification extends AbstractNotification
                 @Override
                 public void exec(ResultSet rs) throws SQLException
                 {
-                    msg.unsafeAppend("<tr>");
-                    EmailTables.appendCells(msg, rs.getString("employeeid"), rs.getString("firstName"), rs.getString("lastName"),
+                    EmailTables.appendCells(msg.unsafeAppend("<tr>"), rs.getString("employeeid"), rs.getString("firstName"), rs.getString("lastName"),
                         rs.getString("category"), rs.getString("unit"), rs.getString("supervisor"), rs.getString("location"))
                         .unsafeAppend("</tr>\n");
                 }

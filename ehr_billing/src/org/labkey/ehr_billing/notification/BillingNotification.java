@@ -147,10 +147,9 @@ public class BillingNotification extends AbstractNotification
             return null;
         }
 
-        HtmlStringBuilder msg = HtmlStringBuilder.of();
-
         Date now = new Date();
-        msg.append(getDescription()).append("  Notification was run on: " + getDateFormat(c).format(now) + " at " + _timeFormat.format(now) + ".").unsafeAppend("<p>");
+        HtmlStringBuilder msg = HtmlStringBuilder.of(getDescription())
+            .append("  Notification was run on: " + getDateFormat(c).format(now) + " at " + _timeFormat.format(now) + ".").unsafeAppend("<p>");
 
         Date lastInvoiceDate = getLastInvoiceDate(c, u);
         Map<String, String> categoryToQuery = _notificationProvider.getCategoriesToQuery();
@@ -410,10 +409,9 @@ public class BillingNotification extends AbstractNotification
                                              Map<String, Container> containerMap, Container c, List<FieldDescriptor> fields)
     {
 
-        msg.unsafeAppend("<b>Charge Summary:</b><p>");
-        msg.append("The table below summarizes projected charges since the last invoice date of " + getDateFormat(c).format(lastInvoiceEnd));
-
-        msg.unsafeAppend("<table border=1 style='border-collapse: collapse;'><tr style='font-weight: bold;'><td align='center'>Category</td><td align='center'># Items</td><td align='center'>Amount</td>");
+        msg.unsafeAppend("<b>Charge Summary:</b><p>")
+            .append("The table below summarizes projected charges since the last invoice date of " + getDateFormat(c).format(lastInvoiceEnd))
+            .unsafeAppend("<table border=1 style='border-collapse: collapse;'><tr style='font-weight: bold;'><td align='center'>Category</td><td align='center'># Items</td><td align='center'>Amount</td>");
         for (String category : categoryInfoMap.keySet())
         {
             ChargeCategoryInfo categoryInfo = categoryInfoMap.get(category);
@@ -432,9 +430,8 @@ public class BillingNotification extends AbstractNotification
                     .unsafeAppend("</td></tr>");
             }
         }
-        msg.unsafeAppend("</table><br><br>");
-
-        msg.unsafeAppend("The tables below highlight any suspicious or abnormal items, grouped by project.  These will not necessarily be problems, but may warrant investigation.<br><br>");
+        msg.unsafeAppend("</table><br><br>")
+            .unsafeAppend("The tables below highlight any suspicious or abnormal items, grouped by project.  These will not necessarily be problems, but may warrant investigation.<br><br>");
 
         for (String financialAnalyst : dataMap.keySet())
         {
@@ -478,9 +475,8 @@ public class BillingNotification extends AbstractNotification
                         projUrl.addParameter("query.project~isblank", "");
                     else
                         projUrl.addParameter("query.project~eq", tokens[1]);
-                    msg.unsafeAppend("<tr>");
-                    EmailTables.appendCells(msg, financialAnalyst);    //the FA
-                    msg.unsafeAppend("<td>").append(EmailLinks.link(tokens[1], projUrl)).unsafeAppend("</td>");
+                    EmailTables.appendCells(msg.unsafeAppend("<tr>"), financialAnalyst)    //the FA
+                        .unsafeAppend("<td>").append(EmailLinks.link(tokens[1], projUrl)).unsafeAppend("</td>");
 
                     ActionURL accountUrl = null;
                     Container financeContainer = EHR_BillingManager.get().getBillingContainer(containerMap.get(category));

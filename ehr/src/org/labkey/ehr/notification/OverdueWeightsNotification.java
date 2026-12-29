@@ -84,8 +84,8 @@ public class OverdueWeightsNotification extends AbstractEHRNotification
     @Override
     public HtmlString getHtmlBody(Container c, User u)
     {
-        final HtmlStringBuilder msg = HtmlStringBuilder.of();
-        msg.append("This email contains alerts of animals in cage locations not weighed in the past 60 days.  It was run on: " + getDateTimeFormat(c).format(new Date()) + ".").unsafeAppend("<p>");
+        final HtmlStringBuilder msg = HtmlStringBuilder.of("This email contains alerts of animals in cage locations not weighed in the past 60 days.  It was run on: " + getDateTimeFormat(c).format(new Date()) + ".")
+            .unsafeAppend("<p>");
 
         getLivingWithoutWeight(c, u, msg);
         animalsNotWeightedInPast60Days(c, u, msg);
@@ -142,8 +142,7 @@ public class OverdueWeightsNotification extends AbstractEHRNotification
 
                     roomNode.put("incomplete", (((Integer) roomNode.get("incomplete")) + 1));
                     HtmlStringBuilder html = (HtmlStringBuilder) roomNode.get("html");
-                    html.unsafeAppend("<tr>");
-                    EmailTables.appendCells(html, appendField("Id/curLocation/cage", results), appendField("Id", results), appendField("Id/MostRecentWeight/DaysSinceWeight", results))
+                    EmailTables.appendCells(html.unsafeAppend("<tr>"), appendField("Id/curLocation/cage", results), appendField("Id", results), appendField("Id/MostRecentWeight/DaysSinceWeight", results))
                         .unsafeAppend("</tr>");
 
                     areaNode.put(room, roomNode);
@@ -158,10 +157,10 @@ public class OverdueWeightsNotification extends AbstractEHRNotification
                     for (String room : areaNode.keySet())
                     {
                         Map<String, Object> roomNode = areaNode.get(room);
-                        msg.append("Room: " + room).unsafeAppend("<br>\n");
-                        msg.unsafeAppend("<table border=1><tr><td>Cage</td><td>Id</td><td>Days Since Weight</td></tr>");
-                        msg.append((HtmlStringBuilder) roomNode.get("html"));
-                        msg.unsafeAppend("</table><p>\n");
+                        msg.append("Room: " + room).unsafeAppend("<br>\n")
+                            .unsafeAppend("<table border=1><tr><td>Cage</td><td>Id</td><td>Days Since Weight</td></tr>")
+                            .append((HtmlStringBuilder) roomNode.get("html"))
+                            .unsafeAppend("</table><p>\n");
                     }
                     msg.unsafeAppend("<p>");
                 }
@@ -214,8 +213,8 @@ public class OverdueWeightsNotification extends AbstractEHRNotification
             ActionURL url = getExecuteQueryUrl(c, "study", "Demographics", null)
                     .addParameter("query.calculated_status~eq", "Alive")
                     .addParameter("query.Id/MostRecentWeight/MostRecentWeightDate~isblank", "");
-            msg.unsafeAppend("<p>").append(EmailLinks.link("Click here to view these animals", url)).unsafeAppend("</p>\n");
-            msg.unsafeAppend("<hr>\n");
+            msg.unsafeAppend("<p>").append(EmailLinks.link("Click here to view these animals", url)).unsafeAppend("</p>\n")
+                .unsafeAppend("<hr>\n");
         }
     }
 }
