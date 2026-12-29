@@ -26,6 +26,7 @@ import org.labkey.api.ehr.EHRService;
 import org.labkey.api.ehr.dataentry.DataEntryForm;
 import org.labkey.api.exp.api.StorageProvisioner;
 import org.labkey.api.ldk.notification.EmailLinks;
+import org.labkey.api.ldk.notification.EmailTables;
 import org.labkey.api.ldk.notification.NotificationSection;
 import org.labkey.api.query.FieldKey;
 import org.labkey.api.query.QueryService;
@@ -35,6 +36,8 @@ import org.labkey.api.security.User;
 import org.labkey.api.study.Dataset;
 import org.labkey.api.study.Study;
 import org.labkey.api.study.StudyEntity;
+import org.labkey.api.util.HtmlString;
+import org.labkey.api.util.HtmlStringBuilder;
 import org.labkey.api.util.PageFlowUtil;
 import org.labkey.api.view.ActionURL;
 import org.labkey.ehr.EHRManager;
@@ -61,23 +64,23 @@ public class DataEntrySummary implements NotificationSection
     }
 
     @Override
-    public String getMessage(Container c, User u)
+    public HtmlString getHtmlBody(Container c, User u)
     {
-        final StringBuilder msg = new StringBuilder();
+        final HtmlStringBuilder msg = HtmlStringBuilder.of();
 
         Set<Study> studies = EHRManager.get().getEhrStudies(u);
         if (studies == null || studies.isEmpty())
             return null;
 
-        msg.append("<b>EHR Data Entry Summary:</b><p>");
+        msg.unsafeAppend("<b>EHR Data Entry Summary:</b><p>");
 
         getTaskSummary(c, u, msg, studies);
         getRequestSummary(c, u, msg, studies);
         getDatasetRowsSummary(c, u, msg, studies);
 
-        msg.append("<hr>");
+        msg.unsafeAppend("<hr>");
 
-        return msg.toString();
+        return msg.getHtmlString();
     }
 
     protected Date getYesterday()
@@ -88,12 +91,12 @@ public class DataEntrySummary implements NotificationSection
         return yesterday.getTime();
     }
 
-    protected void getRequestSummary(Container c, final User u, StringBuilder msg, Set<Study> studies)
+    protected void getRequestSummary(Container c, final User u, HtmlStringBuilder msg, Set<Study> studies)
     {
-        final StringBuilder requestTable  = new StringBuilder();
+        final HtmlStringBuilder requestTable = HtmlStringBuilder.of();
 
-        requestTable.append("Requests created yesterday:<br>");
-        requestTable.append("<table border=1 style='border-collapse: collapse;'><tr style='font-weight: bold;'><td>Form Type</td><td>Total</td></tr>");
+        requestTable.unsafeAppend("Requests created yesterday:<br>");
+        requestTable.unsafeAppend("<table border=1 style='border-collapse: collapse;'><tr style='font-weight: bold;'><td>Form Type</td><td>Total</td></tr>");
         boolean hasRequests = false;
 
         for (final Study s : studies)
@@ -118,13 +121,14 @@ public class DataEntrySummary implements NotificationSection
                         DataEntryForm form = EHRService.get().getDataEntryForm(rs.getString("formType"), s.getContainer(), u);
                         String label = form == null ? rs.getString("formType") + "*" : form.getLabel();
 
-                        requestTable.append("<tr><td>" + label + "</td><td>" + rs.getInt("total") + "</td></tr>");
+                        requestTable.unsafeAppend("<tr>");
+                        EmailTables.appendCells(requestTable, label, String.valueOf(rs.getInt("total"))).unsafeAppend("</tr>");
                     }
                 });
             }
         }
 
-        requestTable.append("</table><p>");
+        requestTable.unsafeAppend("</table><p>");
 
         if (hasRequests)
         {
@@ -132,17 +136,17 @@ public class DataEntrySummary implements NotificationSection
         }
         else
         {
-            msg.append("No requests were created yesterday<p>");
+            msg.unsafeAppend("No requests were created yesterday<p>");
         }
     }
 
-    protected void getTaskSummary(Container c, final User u, StringBuilder msg, Set<Study> studies)
+    protected void getTaskSummary(Container c, final User u, HtmlStringBuilder msg, Set<Study> studies)
     {
         boolean hasTasks = false;
-        final StringBuilder taskTable = new StringBuilder();
+        final HtmlStringBuilder taskTable = HtmlStringBuilder.of();
 
-        taskTable.append("Tasks created yesterday:<br>");
-        taskTable.append("<table border=1 style='border-collapse: collapse;'><tr style='font-weight: bold;'><td>Folder</td><td>Form Type</td><td>Total</td></tr>");
+        taskTable.unsafeAppend("Tasks created yesterday:<br>");
+        taskTable.unsafeAppend("<table border=1 style='border-collapse: collapse;'><tr style='font-weight: bold;'><td>Folder</td><td>Form Type</td><td>Total</td></tr>");
 
         for (final Study s : studies)
         {
@@ -166,13 +170,14 @@ public class DataEntrySummary implements NotificationSection
                         DataEntryForm form = EHRService.get().getDataEntryForm(rs.getString("formType"), s.getContainer(), u);
                         String label = form == null ? rs.getString("formType") + "*" : form.getLabel();
 
-                        taskTable.append("<tr><td>" + s.getContainer().getPath() + "</td><td>" + label + "</td><td>" + rs.getInt("total") + "</td></tr>");
+                        taskTable.unsafeAppend("<tr>");
+                        EmailTables.appendCells(taskTable, s.getContainer().getPath(), label, String.valueOf(rs.getInt("total"))).unsafeAppend("</tr>");
                     }
                 });
             }
         }
 
-        taskTable.append("</table><p>");
+        taskTable.unsafeAppend("</table><p>");
 
         if (hasTasks)
         {
@@ -180,7 +185,7 @@ public class DataEntrySummary implements NotificationSection
         }
         else
         {
-            msg.append("No tasks were created yesterday<p>");
+            msg.unsafeAppend("No tasks were created yesterday<p>");
         }
     }
 
@@ -190,12 +195,12 @@ public class DataEntrySummary implements NotificationSection
         return true;
     }
 
-    protected void getDatasetRowsSummary(Container c, User u, StringBuilder msg, Set<Study> studies)
+    protected void getDatasetRowsSummary(Container c, User u, HtmlStringBuilder msg, Set<Study> studies)
     {
-        StringBuilder results = new StringBuilder();
+        HtmlStringBuilder results = HtmlStringBuilder.of();
         boolean hasResults = false;
-        results.append("Records created yesterday:<br>");
-        results.append("<table border=1 style='border-collapse: collapse;'><tr style='font-weight: bold;'><td>Folder</td><td>Dataset Name</td><td>Rows Not Created By Admin</td><td>Public Records Modified</td></tr>");
+        results.unsafeAppend("Records created yesterday:<br>");
+        results.unsafeAppend("<table border=1 style='border-collapse: collapse;'><tr style='font-weight: bold;'><td>Folder</td><td>Dataset Name</td><td>Rows Not Created By Admin</td><td>Public Records Modified</td></tr>");
 
         for (final Study s : studies)
         {
@@ -224,13 +229,17 @@ public class DataEntrySummary implements NotificationSection
 
                 if (rowCount > 0 || publicModified > 0)
                 {
-                    results.append("<tr><td>" + PageFlowUtil.filter(s.getContainer().getPath()) + "</td><td>" + PageFlowUtil.filter(ds.getLabel()) + "</td><td>" + EmailLinks.link(String.valueOf(rowCount), generateUrl(ds, filter)) + "</td><td>" + EmailLinks.link(String.valueOf(publicModified), generateUrl(ds, filter3)) + "</td></tr>");
+                    results.unsafeAppend("<tr>");
+                    EmailTables.appendCells(results, s.getContainer().getPath(), ds.getLabel())
+                        .unsafeAppend("<td>").append(EmailLinks.link(String.valueOf(rowCount), generateUrl(ds, filter)))
+                        .unsafeAppend("</td><td>").append(EmailLinks.link(String.valueOf(publicModified), generateUrl(ds, filter3)))
+                        .unsafeAppend("</td></tr>");
                     hasResults = true;
                 }
             }
         }
 
-        results.append("</table>");
+        results.unsafeAppend("</table>");
 
         if (hasResults)
         {
@@ -238,10 +247,10 @@ public class DataEntrySummary implements NotificationSection
         }
         else
         {
-            msg.append("No records were created yesterday<br>");
+            msg.unsafeAppend("No records were created yesterday<br>");
         }
 
-        msg.append("<hr>");
+        msg.unsafeAppend("<hr>");
     }
 
     private ActionURL generateUrl(Dataset ds, SimpleFilter filter)

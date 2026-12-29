@@ -17,11 +17,12 @@ package org.labkey.ehr.notification;
 
 import org.labkey.api.data.Container;
 import org.labkey.api.ehr.notification.AbstractEHRNotification;
-import org.labkey.api.security.User;
 
 import java.util.Date;
 
 /**
+ * Has no body, so it never sends an email itself. It is a placeholder that tracks the list of subscribed users.
+ *
  * User: bimber
  * Date: 12/10/13
  * Time: 5:58 PM
@@ -56,12 +57,5 @@ public class DeathNotification extends AbstractEHRNotification
     public String getDescription()
     {
         return "The report sends an alert whenever an animal is marked as dead.";
-    }
-
-    @Override
-    public String getMessageBodyHTML(Container c, User u)
-    {
-        //this is never actually called as a notification.  it is used as a placeholder so we can use it to track the list of subscribed users
-        return null;
     }
 }

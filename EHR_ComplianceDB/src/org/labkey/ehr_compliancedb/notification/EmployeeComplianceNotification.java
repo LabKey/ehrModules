@@ -30,7 +30,10 @@ import org.labkey.api.query.QueryService;
 import org.labkey.api.security.User;
 import org.labkey.api.query.UserSchema;
 import org.labkey.api.ldk.notification.AbstractNotification;
+import org.labkey.api.ldk.notification.EmailTables;
 import org.labkey.api.util.DateUtil;
+import org.labkey.api.util.HtmlString;
+import org.labkey.api.util.HtmlStringBuilder;
 
 
 import java.sql.ResultSet;
@@ -88,18 +91,18 @@ public class EmployeeComplianceNotification extends AbstractNotification
     }
 
     @Override
-    public String getMessageBodyHTML(Container c, User u)
+    public HtmlString getHtmlBody(Container c, User u)
     {
-        StringBuilder msg = new StringBuilder();
+        HtmlStringBuilder msg = HtmlStringBuilder.of();
         Date now = new Date();
-        msg.append("The following individuals have been added to the PRIMe Training database.<p>");
+        msg.unsafeAppend("The following individuals have been added to the PRIMe Training database.<p>");
 
         EmployeeComplianceNotification(c, u, msg, new Date());
 
-        return msg.toString();
+        return msg.getHtmlString();
     }
 
-    private void EmployeeComplianceNotification(Container c, User u, final StringBuilder msg,  final Date maxDate)
+    private void EmployeeComplianceNotification(Container c, User u, final HtmlStringBuilder msg,  final Date maxDate)
     {
         Date curDate = new Date();
         Date roundedMax = new Date();
@@ -139,8 +142,8 @@ public class EmployeeComplianceNotification extends AbstractNotification
         else
         {
                  //Create header information on this report
-            msg.append("<table border=1 style='border-collapse: collapse;'>");
-            msg.append("<tr style='font-weight: bold;'><td>Employee ID</td><td>First Name</td><td>Last Name</td><td>Category</td><td>Unit</td><td>Supervisor</td><td>Location</td></tr>\n");
+            msg.unsafeAppend("<table border=1 style='border-collapse: collapse;'>");
+            msg.unsafeAppend("<tr style='font-weight: bold;'><td>Employee ID</td><td>First Name</td><td>Last Name</td><td>Category</td><td>Unit</td><td>Supervisor</td><td>Location</td></tr>\n");
 
 
             ts.forEach(new Selector.ForEachBlock<>()
@@ -148,12 +151,14 @@ public class EmployeeComplianceNotification extends AbstractNotification
                 @Override
                 public void exec(ResultSet rs) throws SQLException
                 {
-                    msg.append("<tr><td>" + (rs.getString("employeeid") == null ? "" : rs.getString("employeeid")) + "</td><td>" + rs.getString("firstName") + "</td><td>" + rs.getString("lastName") + "</td><td>" + rs.getString("category") + "</td><td>" + rs.getString("unit") + "</td><td>" + rs.getString("supervisor") + "</td><td>" + rs.getString("location") + "</td></tr>\n");
-
+                    msg.unsafeAppend("<tr>");
+                    EmailTables.appendCells(msg, rs.getString("employeeid"), rs.getString("firstName"), rs.getString("lastName"),
+                        rs.getString("category"), rs.getString("unit"), rs.getString("supervisor"), rs.getString("location"))
+                        .unsafeAppend("</tr>\n");
                 }
             });
 
-            msg.append("</table>\n");
+            msg.unsafeAppend("</table>\n");
 
         }
     }

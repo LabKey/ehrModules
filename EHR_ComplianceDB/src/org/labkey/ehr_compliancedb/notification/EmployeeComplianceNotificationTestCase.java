@@ -15,6 +15,7 @@
  */
 package org.labkey.ehr_compliancedb.notification;
 
+import org.apache.commons.lang3.time.DateUtils;
 import org.junit.After;
 import org.junit.Test;
 import org.labkey.api.collections.CaseInsensitiveHashMap;
@@ -33,6 +34,8 @@ import org.labkey.api.util.HtmlString;
 import org.labkey.api.util.PageFlowUtil;
 import org.labkey.ehr_compliancedb.EHR_ComplianceDBModule;
 
+import java.util.Calendar;
+import java.util.Date;
 import java.util.List;
 import java.util.Map;
 
@@ -63,6 +66,8 @@ public class EmployeeComplianceNotificationTestCase extends AbstractContainerSco
     {
         Map<String, Object> row = new CaseInsensitiveHashMap<>(values);
         row.put("container", _container.getId());
+        // The report covers today up to the moment it runs, which can fall before a row inserted just ahead of it
+        row.put("created", DateUtils.truncate(new Date(), Calendar.DATE));
         Table.insert(getAdmin(), getEmployeesTable(), row);
     }
 

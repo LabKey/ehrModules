@@ -27,10 +27,13 @@ import org.labkey.api.data.TableInfo;
 import org.labkey.api.data.TableSelector;
 import org.labkey.api.ehr.notification.AbstractEHRNotification;
 import org.labkey.api.ldk.notification.EmailLinks;
+import org.labkey.api.ldk.notification.EmailTables;
 import org.labkey.api.query.FieldKey;
 import org.labkey.api.query.QueryHelper;
 import org.labkey.api.query.QueryService;
 import org.labkey.api.security.User;
+import org.labkey.api.util.HtmlString;
+import org.labkey.api.util.HtmlStringBuilder;
 import org.labkey.api.view.ActionURL;
 
 import java.sql.ResultSet;
@@ -79,21 +82,21 @@ public class OverdueWeightsNotification extends AbstractEHRNotification
     }
 
     @Override
-    public String getMessageBodyHTML(Container c, User u)
+    public HtmlString getHtmlBody(Container c, User u)
     {
-        final StringBuilder msg = new StringBuilder();
-        msg.append("This email contains alerts of animals in cage locations not weighed in the past 60 days.  It was run on: " + getDateTimeFormat(c).format(new Date())+ ".<p>");
+        final HtmlStringBuilder msg = HtmlStringBuilder.of();
+        msg.append("This email contains alerts of animals in cage locations not weighed in the past 60 days.  It was run on: " + getDateTimeFormat(c).format(new Date()) + ".").unsafeAppend("<p>");
 
         getLivingWithoutWeight(c, u, msg);
         animalsNotWeightedInPast60Days(c, u, msg);
 
-        return msg.toString();
+        return msg.getHtmlString();
     }
 
     /**
      * find animals not weighed in the past 60 days
      */
-    private void animalsNotWeightedInPast60Days(Container c, User u, StringBuilder msg)
+    private void animalsNotWeightedInPast60Days(Container c, User u, HtmlStringBuilder msg)
     {
         SimpleFilter filter = new SimpleFilter(FieldKey.fromString("calculated_status"), "Alive");
         filter.addCondition(FieldKey.fromString("Id/MostRecentWeight/DaysSinceWeight"), 60, CompareType.GT);
@@ -106,12 +109,12 @@ public class OverdueWeightsNotification extends AbstractEHRNotification
 
             if (results.next())
             {
-                msg.append("<b>WARNING: The following animals are in cage locations and have not been weighed in the past 60 days:</b><br>");
+                msg.unsafeAppend("<b>WARNING: The following animals are in cage locations and have not been weighed in the past 60 days:</b><br>");
                 ActionURL url = getExecuteQueryUrl(c, "study", "Demographics", "By Location")
                         .addParameter("query.Id/MostRecentWeight/DaysSinceWeight~gt", 60)
                         .addParameter("query.calculated_status~eq", "Alive")
                         .addParameter("query.Id/curLocation/Cage~isnonblank", "");
-                msg.append("<p>").append(EmailLinks.link("Click here to view them", url)).append("<p>\n");
+                msg.unsafeAppend("<p>").append(EmailLinks.link("Click here to view them", url)).unsafeAppend("<p>\n");
 
                 Map<String, Map<String, Map<String, Object>>> summary = new HashMap<>();
                 do
@@ -134,12 +137,14 @@ public class OverdueWeightsNotification extends AbstractEHRNotification
                         roomNode = new HashMap<>();
                         roomNode.put("incomplete", 0);
                         roomNode.put("complete", 0);
-                        roomNode.put("html", new StringBuilder());
+                        roomNode.put("html", HtmlStringBuilder.of());
                     }
 
                     roomNode.put("incomplete", (((Integer) roomNode.get("incomplete")) + 1));
-                    StringBuilder html = (StringBuilder) roomNode.get("html");
-                    html.append("<tr><td>" + appendField("Id/curLocation/cage", results) + "</td><td>" + appendField("Id", results) + "</td><td>" + appendField("Id/MostRecentWeight/DaysSinceWeight", results) + "</td></tr>");
+                    HtmlStringBuilder html = (HtmlStringBuilder) roomNode.get("html");
+                    html.unsafeAppend("<tr>");
+                    EmailTables.appendCells(html, appendField("Id/curLocation/cage", results), appendField("Id", results), appendField("Id/MostRecentWeight/DaysSinceWeight", results))
+                        .unsafeAppend("</tr>");
 
                     areaNode.put(room, roomNode);
                     summary.put(area, areaNode);
@@ -148,19 +153,19 @@ public class OverdueWeightsNotification extends AbstractEHRNotification
 
                 for (String area : summary.keySet())
                 {
-                    msg.append("<b>Area: " + area + "</b><br><br>\n");
+                    msg.unsafeAppend("<b>Area: ").append(area).unsafeAppend("</b><br><br>\n");
                     Map<String, Map<String, Object>> areaNode = summary.get(area);
                     for (String room : areaNode.keySet())
                     {
                         Map<String, Object> roomNode = areaNode.get(room);
-                        msg.append("Room: " + room + "<br>\n");
-                        msg.append("<table border=1><tr><td>Cage</td><td>Id</td><td>Days Since Weight</td></tr>");
-                        msg.append((StringBuilder) roomNode.get("html"));
-                        msg.append("</table><p>\n");
+                        msg.append("Room: " + room).unsafeAppend("<br>\n");
+                        msg.unsafeAppend("<table border=1><tr><td>Cage</td><td>Id</td><td>Days Since Weight</td></tr>");
+                        msg.append((HtmlStringBuilder) roomNode.get("html"));
+                        msg.unsafeAppend("</table><p>\n");
                     }
-                    msg.append("<p>");
+                    msg.unsafeAppend("<p>");
                 }
-                msg.append("<hr>\n");
+                msg.unsafeAppend("<hr>\n");
             }
         }
         catch (SQLException e)
@@ -175,7 +180,7 @@ public class OverdueWeightsNotification extends AbstractEHRNotification
         return rs.getString(key) == null ? "" : rs.getString(key);
     }
 
-    private void getLivingWithoutWeight(final Container c, User u, final StringBuilder msg)
+    private void getLivingWithoutWeight(final Container c, User u, final HtmlStringBuilder msg)
     {
         SimpleFilter filter = new SimpleFilter(FieldKey.fromString("calculated_status"), "Alive");
         filter.addCondition(FieldKey.fromString("Id/MostRecentWeight/MostRecentWeightDate"), null, CompareType.ISBLANK);
@@ -190,7 +195,7 @@ public class OverdueWeightsNotification extends AbstractEHRNotification
         TableSelector ts = new TableSelector(ti, columns.values(), filter, sort);
         if (ts.getRowCount() > 0)
         {
-            msg.append("<b>WARNING: The following animals do not have a weight:</b><br>\n");
+            msg.unsafeAppend("<b>WARNING: The following animals do not have a weight:</b><br>\n");
             ts.forEach(new TableSelector.ForEachBlock<>()
             {
                 @Override
@@ -202,15 +207,15 @@ public class OverdueWeightsNotification extends AbstractEHRNotification
                     if (age != null)
                         msg.append(" (Age: " + age + ")");
 
-                    msg.append("<br>\n");
+                    msg.unsafeAppend("<br>\n");
                 }
             });
 
             ActionURL url = getExecuteQueryUrl(c, "study", "Demographics", null)
                     .addParameter("query.calculated_status~eq", "Alive")
                     .addParameter("query.Id/MostRecentWeight/MostRecentWeightDate~isblank", "");
-            msg.append("<p>").append(EmailLinks.link("Click here to view these animals", url)).append("</p>\n");
-            msg.append("<hr>\n");
+            msg.unsafeAppend("<p>").append(EmailLinks.link("Click here to view these animals", url)).unsafeAppend("</p>\n");
+            msg.unsafeAppend("<hr>\n");
         }
     }
 }
