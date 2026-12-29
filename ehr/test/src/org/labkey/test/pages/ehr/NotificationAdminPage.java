@@ -104,7 +104,7 @@ public class NotificationAdminPage extends BaseColonyOverviewPage
     {
         log("Manually Triggering Email for " + name);
         name = name.replace(" ", "");
-        scrollIntoView(Locator.tagWithAttributeContaining("a", "id", name).withText("Manually Trigger Email"))
+        scrollIntoView(waitForElement(Locator.tagWithAttributeContaining("a", "id", name).withText("Manually Trigger Email")))
                 .click();
         waitAndClick(Ext4Helper.Locators.window("Send Email").append(Ext4Helper.Locators.ext4Button("Yes")));
     }
