@@ -42,6 +42,7 @@ import org.labkey.api.view.WebPartFactory;
 import org.labkey.api.writer.ContainerUser;
 import org.labkey.ehr_billing.notification.BillingNotification;
 import org.labkey.ehr_billing.notification.BillingNotificationServiceImpl;
+import org.labkey.ehr_billing.notification.BillingNotificationTestCase;
 import org.labkey.ehr_billing.security.EHR_BillingRole;
 
 import java.util.Collection;
@@ -131,7 +132,7 @@ public class EHR_BillingModule extends SpringModule
     @NotNull
     public Set<Class<?>> getIntegrationTests()
     {
-        return Collections.singleton(EHR_BillingManager.TestCase.class);
+        return Set.of(EHR_BillingManager.TestCase.class, BillingNotificationTestCase.class);
     }
 
     @NotNull

@@ -25,6 +25,7 @@ import org.labkey.api.ldk.LDKService;
 import org.labkey.api.ldk.notification.NotificationService;
 import org.labkey.ehr_compliancedb.model.EHRComplianceDBDomainKind;
 import org.labkey.ehr_compliancedb.notification.EmployeeComplianceNotification;
+import org.labkey.ehr_compliancedb.notification.EmployeeComplianceNotificationTestCase;
 import org.labkey.api.module.ModuleContext;
 import org.labkey.ehr_compliancedb.api.EHR_ComplianceService;
 
@@ -87,6 +88,12 @@ public class EHR_ComplianceDBModule extends ExtendedSimpleModule
     public Set<DbSchema> getSchemasToTest()
     {
         return Collections.singleton(DbSchema.get(SCHEMA_NAME, DbSchemaType.Module));
+    }
+
+    @Override
+    public @NotNull Set<Class<?>> getIntegrationTests()
+    {
+        return Set.of(EmployeeComplianceNotificationTestCase.class);
     }
 
     @Override

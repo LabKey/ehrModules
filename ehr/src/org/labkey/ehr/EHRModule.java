@@ -87,7 +87,9 @@ import org.labkey.ehr.history.DefaultWeightDataSource;
 import org.labkey.ehr.model.EHRDomainKind;
 import org.labkey.ehr.model.EHR_LookupsDomainKind;
 import org.labkey.ehr.notification.DataEntrySummary;
+import org.labkey.ehr.notification.DataEntrySummaryTestCase;
 import org.labkey.ehr.notification.DeathNotification;
+import org.labkey.ehr.notification.OverdueWeightsNotificationTestCase;
 import org.labkey.ehr.pipeline.GeneticCalculationsJob;
 import org.labkey.ehr.query.EHRLookupsUserSchema;
 import org.labkey.ehr.query.EHRUserSchema;
@@ -144,7 +146,7 @@ public class EHRModule extends ExtendedSimpleModule
     @Override
     public @NotNull Set<Class<?>> getIntegrationTests()
     {
-        return Set.of(EHRController.TestCase.class);
+        return Set.of(EHRController.TestCase.class, DataEntrySummaryTestCase.class, OverdueWeightsNotificationTestCase.class);
     }
 
     @Override
