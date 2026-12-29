@@ -47,6 +47,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
+import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
 import static org.labkey.test.BaseWebDriverTest.WAIT_FOR_JAVASCRIPT;
 import static org.labkey.test.BaseWebDriverTest.WAIT_FOR_PAGE;
@@ -164,7 +165,7 @@ public class EHRTestHelper
         return grid;
     }
 
-    public Locator getDataEntryButton(String text)
+    public Locator.XPathLocator getDataEntryButton(String text)
     {
         return Ext4Helper.Locators.ext4Button(text).withClass("ehr-dataentrybtn");
     }
@@ -265,24 +266,52 @@ public class EHRTestHelper
         _test.waitForElement(Locator.tagWithText("a", "Enter New Data"));
     }
 
+    public void lockForm()
+    {
+        Locator.XPathLocator lockBtn = Ext4Helper.Locators.ext4Button("Lock Entry");
+        Locator.XPathLocator unlockBtn = Ext4Helper.Locators.ext4Button("Unlock Entry");
+        try
+        {
+            log("Locking the entry");
+            _test.waitForElement(lockBtn);
+            lockBtn.findElement(_test.getDriver()).click();
+            _test.waitForElementToDisappear(lockBtn);
+            assertTrue("Entry did not lock", _test.isElementPresent(unlockBtn));
+        }
+        catch (NoSuchElementException e)
+        {
+            log("Form is already unlocked");
+        }
+    }
+
     public void submitFinalTaskForm()
     {
-        Locator submitFinalBtn = Locator.linkWithText("Submit Final");
-        _test.shortWait().until(ExpectedConditions.elementToBeClickable(submitFinalBtn));
+        submitForm("Submit Final", "Finalize", true);
+    }
+
+    public void submitForm(String buttonText, String windowTitle, boolean expectNavigation)
+    {
+        Locator submitBtn = Locator.linkWithText(buttonText);
+        _test.shortWait().until(ExpectedConditions.elementToBeClickable(submitBtn));
         Window<?> msgWindow;
         try
         {
-            submitFinalBtn.findElement(_test.getDriver()).click();
-            msgWindow = new Window.WindowFinder(_test.getDriver()).withTitleContaining("Finalize").waitFor();
+            submitBtn.findElement(_test.getDriver()).click();
+            msgWindow = new Window.WindowFinder(_test.getDriver()).withTitleContaining(windowTitle).waitFor();
         }
         catch (NoSuchElementException e)
         {
             //retry
-            _test.sleep(500);
-            submitFinalBtn.findElement(_test.getDriver()).click();
-            msgWindow = new Window.WindowFinder(_test.getDriver()).withTitleContaining("Finalize").waitFor();
+            BaseWebDriverTest.sleep(500);
+            submitBtn.findElement(_test.getDriver()).click();
+            msgWindow = new Window.WindowFinder(_test.getDriver()).withTitleContaining(windowTitle).waitFor();
         }
-        msgWindow.clickButton("Yes");
+        // a successful save navigates to the form's success URL, but a refused one leaves the browser on the form,
+        // so only the former can wait for a page load
+        if (expectNavigation)
+            msgWindow.clickButton("Yes");
+        else
+            msgWindow.clickButton("Yes", 0);
     }
 
     public void verifyAllReportTabs(ParticipantViewPage participantView)
