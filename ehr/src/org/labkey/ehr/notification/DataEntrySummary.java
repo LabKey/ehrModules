@@ -26,7 +26,6 @@ import org.labkey.api.ehr.EHRService;
 import org.labkey.api.ehr.dataentry.DataEntryForm;
 import org.labkey.api.exp.api.StorageProvisioner;
 import org.labkey.api.ldk.notification.EmailLinks;
-import org.labkey.api.ldk.notification.EmailTables;
 import org.labkey.api.ldk.notification.NotificationSection;
 import org.labkey.api.query.FieldKey;
 import org.labkey.api.query.QueryService;
@@ -51,6 +50,9 @@ import java.util.Comparator;
 import java.util.Date;
 import java.util.List;
 import java.util.Set;
+
+import static org.labkey.api.util.DOM.TD;
+import static org.labkey.api.util.DOM.TR;
 
 /**
  * User: bimber
@@ -117,7 +119,7 @@ public class DataEntrySummary implements NotificationSection
                         DataEntryForm form = EHRService.get().getDataEntryForm(rs.getString("formType"), s.getContainer(), u);
                         String label = form == null ? rs.getString("formType") + "*" : form.getLabel();
 
-                        EmailTables.appendCells(requestTable.unsafeAppend("<tr>"), label, String.valueOf(rs.getInt("total"))).unsafeAppend("</tr>");
+                        requestTable.append(TR(TD(label), TD(rs.getInt("total"))));
                     }
                 });
             }
@@ -163,7 +165,7 @@ public class DataEntrySummary implements NotificationSection
                         DataEntryForm form = EHRService.get().getDataEntryForm(rs.getString("formType"), s.getContainer(), u);
                         String label = form == null ? rs.getString("formType") + "*" : form.getLabel();
 
-                        EmailTables.appendCells(taskTable.unsafeAppend("<tr>"), s.getContainer().getPath(), label, String.valueOf(rs.getInt("total"))).unsafeAppend("</tr>");
+                        taskTable.append(TR(TD(s.getContainer().getPath()), TD(label), TD(rs.getInt("total"))));
                     }
                 });
             }
@@ -220,10 +222,11 @@ public class DataEntrySummary implements NotificationSection
 
                 if (rowCount > 0 || publicModified > 0)
                 {
-                    EmailTables.appendCells(results.unsafeAppend("<tr>"), s.getContainer().getPath(), ds.getLabel())
-                        .unsafeAppend("<td>").append(EmailLinks.link(String.valueOf(rowCount), generateUrl(ds, filter)))
-                        .unsafeAppend("</td><td>").append(EmailLinks.link(String.valueOf(publicModified), generateUrl(ds, filter3)))
-                        .unsafeAppend("</td></tr>");
+                    results.append(TR(
+                        TD(s.getContainer().getPath()),
+                        TD(ds.getLabel()),
+                        TD(EmailLinks.link(String.valueOf(rowCount), generateUrl(ds, filter))),
+                        TD(EmailLinks.link(String.valueOf(publicModified), generateUrl(ds, filter3)))));
                     hasResults = true;
                 }
             }

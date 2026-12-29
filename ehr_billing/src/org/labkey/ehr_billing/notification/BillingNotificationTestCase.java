@@ -51,6 +51,9 @@ import java.util.List;
 import java.util.Map;
 import java.util.regex.Pattern;
 
+import static org.labkey.api.ldk.notification.EmailBodyAssert.assertContains;
+import static org.labkey.api.ldk.notification.EmailBodyAssert.assertNoEncodedTags;
+
 public class BillingNotificationTestCase extends AbstractContainerScopingTest
 {
     private static final String DESCRIPTION = "<i>Description</i> & more.";
@@ -266,7 +269,7 @@ public class BillingNotificationTestCase extends AbstractContainerScopingTest
         String body = html.toString();
 
         String center = PageFlowUtil.filter(CENTER);
-        for (String expected : List.of(
+        assertContains(body,
             PageFlowUtil.filter(DESCRIPTION) + "  Notification was run on: ",
             "<b>Warning: There is 1 " + center + " project(s) with duplicate active accounts.</b><p>",
             "<b>Warning: There is 1 active " + center + " project(s) with account(s) that have an expired budget period.</b><p>",
@@ -288,16 +291,12 @@ public class BillingNotificationTestCase extends AbstractContainerScopingTest
             "<td>" + PageFlowUtil.filter(PROJECT_NUMBER) + "</td>",
             "<td>" + PageFlowUtil.filter(CATEGORY) + "</td>",
             "<td style='background-color: yellow;'><a ",
-            ADDITIONAL))
-        {
-            assertTrue("Expected " + expected + " in " + body, body.contains(expected));
-        }
+            ADDITIONAL);
 
         assertFalse("Unencoded data in " + body, body.contains("<i>"));
         assertFalse("A category without a URL is not listed: " + body, body.contains("No Link"));
         assertFalse(body, body.contains("&amp;amp;") || body.contains("&amp;lt;"));
-        for (String tag : List.of("b", "p", "hr", "u", "tr", "td", "/td", "/tr", "/table"))
-            assertFalse("Encoded <" + tag + "> in " + body, body.contains("&lt;" + tag + "&gt;"));
+        assertNoEncodedTags(body);
 
         assertLinks(body);
     }

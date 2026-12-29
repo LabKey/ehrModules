@@ -39,6 +39,9 @@ import java.util.Date;
 import java.util.List;
 import java.util.Map;
 
+import static org.labkey.api.ldk.notification.EmailBodyAssert.assertContains;
+import static org.labkey.api.ldk.notification.EmailBodyAssert.assertNoEncodedTags;
+
 public class EmployeeComplianceNotificationTestCase extends AbstractContainerScopingTest
 {
     private static final List<String> COLUMNS = List.of("employeeid", "firstName", "lastName", "category", "unit", "supervisor", "location");
@@ -111,8 +114,7 @@ public class EmployeeComplianceNotificationTestCase extends AbstractContainerSco
         assertTrue(body, body.contains("The following individuals have been added to the PRIMe Training database.<p>"));
         assertTrue(body, body.contains("<td>Employee ID</td><td>First Name</td><td>Last Name</td><td>Category</td><td>Unit</td><td>Supervisor</td><td>Location</td></tr>"));
         assertFalse(body, body.contains("&amp;amp;") || body.contains("&amp;lt;"));
-        for (String tag : List.of("p", "tr", "td", "/td", "/tr", "/table"))
-            assertFalse("Encoded <" + tag + "> in " + body, body.contains("&lt;" + tag + "&gt;"));
+        assertNoEncodedTags(body);
     }
 
     @Test
@@ -123,7 +125,6 @@ public class EmployeeComplianceNotificationTestCase extends AbstractContainerSco
         assertNull(QueryService.get().getUserSchema(getAdmin(), child, EHR_ComplianceDBModule.SCHEMA_NAME));
 
         String body = getBody(child);
-        String expected = " schema in folder " + parent.getPath() + "/Cats &amp; Dogs - is the module enabled?";
-        assertTrue("Expected " + expected + " in " + body, body.contains(expected));
+        assertContains(body, " schema in folder " + parent.getPath() + "/Cats &amp; Dogs - is the module enabled?");
     }
 }

@@ -30,7 +30,6 @@ import org.labkey.api.query.QueryService;
 import org.labkey.api.security.User;
 import org.labkey.api.query.UserSchema;
 import org.labkey.api.ldk.notification.AbstractNotification;
-import org.labkey.api.ldk.notification.EmailTables;
 import org.labkey.api.util.DateUtil;
 import org.labkey.api.util.HtmlString;
 import org.labkey.api.util.HtmlStringBuilder;
@@ -43,6 +42,9 @@ import java.util.Date;
 import java.util.HashSet;
 import java.util.Map;
 import java.util.Set;
+
+import static org.labkey.api.util.DOM.TD;
+import static org.labkey.api.util.DOM.TR;
 
 //Added 3-29-2016  Blasa
 
@@ -149,9 +151,14 @@ public class EmployeeComplianceNotification extends AbstractNotification
                 @Override
                 public void exec(ResultSet rs) throws SQLException
                 {
-                    EmailTables.appendCells(msg.unsafeAppend("<tr>"), rs.getString("employeeid"), rs.getString("firstName"), rs.getString("lastName"),
-                        rs.getString("category"), rs.getString("unit"), rs.getString("supervisor"), rs.getString("location"))
-                        .unsafeAppend("</tr>\n");
+                    msg.append(TR(
+                        TD(rs.getString("employeeid")),
+                        TD(rs.getString("firstName")),
+                        TD(rs.getString("lastName")),
+                        TD(rs.getString("category")),
+                        TD(rs.getString("unit")),
+                        TD(rs.getString("supervisor")),
+                        TD(rs.getString("location")))).unsafeAppend("\n");
                 }
             });
 

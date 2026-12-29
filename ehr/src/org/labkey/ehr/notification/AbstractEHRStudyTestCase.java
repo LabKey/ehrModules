@@ -17,27 +17,14 @@ package org.labkey.ehr.notification;
 
 import org.labkey.api.data.Container;
 import org.labkey.api.security.permissions.AbstractContainerScopingTest;
-import org.labkey.api.study.Study;
 import org.labkey.api.study.StudyService;
-import org.labkey.api.study.StudyUrls;
 import org.labkey.api.study.TimepointType;
-import org.labkey.api.util.PageFlowUtil;
 
 abstract class AbstractEHRStudyTestCase extends AbstractContainerScopingTest
 {
-    /** StudyService.createStudy() can't set the subject column, and EHR's queries and table customizer need it to be "Id" */
-    protected void createEHRStudy(Container c, String label) throws Exception
+    /** EHR's queries and table customizer need the subject column to be "Id" */
+    protected void createEHRStudy(Container c, String label)
     {
-        assertStatus(302, post(PageFlowUtil.urlProvider(StudyUrls.class).getCreateStudyURL(c)
-            .addParameter("label", label)
-            .addParameter("timepointType", TimepointType.CONTINUOUS.name())
-            .addParameter("startDate", "2020-01-01")
-            .addParameter("securityString", "BASIC_WRITE")
-            .addParameter("subjectNounSingular", "Animal")
-            .addParameter("subjectNounPlural", "Animals")
-            .addParameter("subjectColumnName", "Id"), getAdmin()));
-        Study study = StudyService.get().getStudy(c);
-        assertNotNull(study);
-        assertEquals("Id", study.getSubjectColumnName());
+        StudyService.get().createStudy(c, getAdmin(), label, TimepointType.CONTINUOUS, true, "Animal", "Animals", "Id");
     }
 }

@@ -46,6 +46,9 @@ import java.util.Date;
 import java.util.List;
 import java.util.Map;
 
+import static org.labkey.api.ldk.notification.EmailBodyAssert.assertContains;
+import static org.labkey.api.ldk.notification.EmailBodyAssert.assertNoEncodedTags;
+
 // The summary covers every EHR study on the server
 @TestTimeout(300)
 public class DataEntrySummaryTestCase extends AbstractEHRStudyTestCase
@@ -142,7 +145,7 @@ public class DataEntrySummaryTestCase extends AbstractEHRStudyTestCase
 
         String unregistered = PageFlowUtil.filter(UNREGISTERED_FORM) + "*";
         String registered = PageFlowUtil.filter(FORM_LABEL);
-        for (String expected : List.of(
+        assertContains(body,
             "<b>EHR Data Entry Summary:</b><p>",
             "Tasks created yesterday:<br>",
             "<td>Folder</td><td>Form Type</td><td>Total</td></tr>",
@@ -152,10 +155,7 @@ public class DataEntrySummaryTestCase extends AbstractEHRStudyTestCase
             "<tr><td>" + unregistered + "</td><td>2</td></tr>",
             "<tr><td>" + registered + "</td><td>1</td></tr>",
             "Records created yesterday:<br>",
-            "<tr><td>" + encodedPath + "</td><td>Obs &amp; Exams</td><td><a "))
-        {
-            assertTrue("Expected " + expected + " in " + body, body.contains(expected));
-        }
+            "<tr><td>" + encodedPath + "</td><td>Obs &amp; Exams</td><td><a ");
 
         // Other studies' values are out of the test's control, so check only its own
         for (String value : List.of(UNREGISTERED_FORM, FORM_LABEL, child.getPath(), dataset.getLabel()))
@@ -163,7 +163,6 @@ public class DataEntrySummaryTestCase extends AbstractEHRStudyTestCase
             assertFalse(value + " is not encoded in " + body, body.contains(value));
             assertFalse(value + " is encoded twice in " + body, body.contains(PageFlowUtil.filter(PageFlowUtil.filter(value))));
         }
-        for (String tag : List.of("b", "p", "br", "tr", "td", "/td", "/tr", "/table"))
-            assertFalse("Encoded <" + tag + "> in " + body, body.contains("&lt;" + tag + "&gt;"));
+        assertNoEncodedTags(body);
     }
 }

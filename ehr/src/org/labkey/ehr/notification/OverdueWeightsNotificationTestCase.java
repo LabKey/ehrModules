@@ -53,6 +53,9 @@ import java.util.List;
 import java.util.Map;
 import java.util.stream.Stream;
 
+import static org.labkey.api.ldk.notification.EmailBodyAssert.assertContains;
+import static org.labkey.api.ldk.notification.EmailBodyAssert.assertNoEncodedTags;
+
 @TestTimeout(300)
 public class OverdueWeightsNotificationTestCase extends AbstractEHRStudyTestCase
 {
@@ -174,7 +177,7 @@ public class OverdueWeightsNotificationTestCase extends AbstractEHRStudyTestCase
         String body = html.toString();
 
         // The age and day count are computed by EHR's queries, so they can't contain markup
-        for (String expected : List.of(
+        assertContains(body,
             "This email contains alerts of animals in cage locations not weighed in the past 60 days.  It was run on: ",
             "<b>WARNING: The following animals do not have a weight:</b><br>",
             PageFlowUtil.filter(NO_WEIGHT_ID) + " (Age: 5.0 years)<br>",
@@ -188,14 +191,10 @@ public class OverdueWeightsNotificationTestCase extends AbstractEHRStudyTestCase
             "<b>Area: No Area</b><br><br>",
             "Room: Unlisted<br>",
             "<tr><td>2</td><td>" + NO_AREA_ID + "</td><td>100</td></tr>",
-            "href=\"" + PageFlowUtil.filter(AppProps.getInstance().getBaseServerUrl()) + "/"))
-        {
-            assertTrue("Expected " + expected + " in " + body, body.contains(expected));
-        }
+            "href=\"" + PageFlowUtil.filter(AppProps.getInstance().getBaseServerUrl()) + "/");
 
         assertFalse("Unencoded data in " + body, body.contains("<i>"));
         assertFalse(body, body.contains("&amp;amp;") || body.contains("&amp;lt;"));
-        for (String tag : List.of("b", "br", "p", "hr", "tr", "td", "/td", "/tr", "/table"))
-            assertFalse("Encoded <" + tag + "> in " + body, body.contains("&lt;" + tag + "&gt;"));
+        assertNoEncodedTags(body);
     }
 }

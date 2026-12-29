@@ -27,7 +27,6 @@ import org.labkey.api.data.TableInfo;
 import org.labkey.api.data.TableSelector;
 import org.labkey.api.ehr.notification.AbstractEHRNotification;
 import org.labkey.api.ldk.notification.EmailLinks;
-import org.labkey.api.ldk.notification.EmailTables;
 import org.labkey.api.query.FieldKey;
 import org.labkey.api.query.QueryHelper;
 import org.labkey.api.query.QueryService;
@@ -43,6 +42,9 @@ import java.util.Date;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+
+import static org.labkey.api.util.DOM.TD;
+import static org.labkey.api.util.DOM.TR;
 
 /**
  * User: bbimber
@@ -142,8 +144,10 @@ public class OverdueWeightsNotification extends AbstractEHRNotification
 
                     roomNode.put("incomplete", (((Integer) roomNode.get("incomplete")) + 1));
                     HtmlStringBuilder html = (HtmlStringBuilder) roomNode.get("html");
-                    EmailTables.appendCells(html.unsafeAppend("<tr>"), appendField("Id/curLocation/cage", results), appendField("Id", results), appendField("Id/MostRecentWeight/DaysSinceWeight", results))
-                        .unsafeAppend("</tr>");
+                    html.append(TR(
+                        TD(appendField("Id/curLocation/cage", results)),
+                        TD(appendField("Id", results)),
+                        TD(appendField("Id/MostRecentWeight/DaysSinceWeight", results))));
 
                     areaNode.put(room, roomNode);
                     summary.put(area, areaNode);
