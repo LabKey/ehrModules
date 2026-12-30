@@ -171,7 +171,7 @@ public class OverdueWeightsNotificationTestCase extends AbstractEHRStudyTestCase
             ">Click here to view them</a>",
             "<b>Area: " + PageFlowUtil.filter(AREA) + "</b><br><br>",
             "Room: " + PageFlowUtil.filter(ROOM) + "<br>",
-            "<table border=1><tr><td>Cage</td><td>Id</td><td>Days Since Weight</td></tr>",
+            "<table border=\"1\"><tr><td>Cage</td><td>Id</td><td>Days Since Weight</td></tr>",
             "<tr><td>" + PageFlowUtil.filter(CAGE) + "</td><td>" + PageFlowUtil.filter(OVERDUE_ID) + "</td><td>100</td></tr>",
             "<b>Area: No Area</b><br><br>",
             "Room: Unlisted<br>",

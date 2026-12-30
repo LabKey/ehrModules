@@ -31,6 +31,7 @@ import org.labkey.api.query.FieldKey;
 import org.labkey.api.query.QueryHelper;
 import org.labkey.api.query.QueryService;
 import org.labkey.api.security.User;
+import org.labkey.api.util.DOM.Renderable;
 import org.labkey.api.util.HtmlString;
 import org.labkey.api.util.HtmlStringBuilder;
 import org.labkey.api.view.ActionURL;
@@ -43,8 +44,11 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
+import static org.labkey.api.util.DOM.Attribute.border;
+import static org.labkey.api.util.DOM.TABLE;
 import static org.labkey.api.util.DOM.TD;
 import static org.labkey.api.util.DOM.TR;
+import static org.labkey.api.util.DOM.at;
 
 /**
  * User: bbimber
@@ -118,7 +122,7 @@ public class OverdueWeightsNotification extends AbstractEHRNotification
                         .addParameter("query.Id/curLocation/Cage~isnonblank", "");
                 msg.unsafeAppend("<p>").append(EmailLinks.link("Click here to view them", url)).unsafeAppend("<p>\n");
 
-                Map<String, Map<String, Map<String, Object>>> summary = new HashMap<>();
+                Map<String, Map<String, List<Renderable>>> summary = new HashMap<>();
                 do
                 {
                     String area = results.getString(FieldKey.fromString("Id/curLocation/Area"));
@@ -129,45 +133,22 @@ public class OverdueWeightsNotification extends AbstractEHRNotification
                     if (room == null)
                         room = "No Room";
 
-                    Map<String, Map<String, Object>> areaNode = summary.get(area);
-                    if (areaNode == null)
-                        areaNode = new HashMap<>();
-
-                    Map<String, Object> roomNode = areaNode.get(room);
-                    if (roomNode == null)
-                    {
-                        roomNode = new HashMap<>();
-                        roomNode.put("incomplete", 0);
-                        roomNode.put("complete", 0);
-                        roomNode.put("html", HtmlStringBuilder.of());
-                    }
-
-                    roomNode.put("incomplete", (((Integer) roomNode.get("incomplete")) + 1));
-                    HtmlStringBuilder html = (HtmlStringBuilder) roomNode.get("html");
-                    html.append(TR(
+                    summary.computeIfAbsent(area, _ -> new HashMap<>()).computeIfAbsent(room, _ -> new ArrayList<>()).add(TR(
                         TD(appendField("Id/curLocation/cage", results)),
                         TD(appendField("Id", results)),
                         TD(appendField("Id/MostRecentWeight/DaysSinceWeight", results))));
-
-                    areaNode.put(room, roomNode);
-                    summary.put(area, areaNode);
                 }
                 while (results.next());
 
-                for (String area : summary.keySet())
+                summary.forEach((area, rooms) ->
                 {
                     msg.unsafeAppend("<b>Area: ").append(area).unsafeAppend("</b><br><br>\n");
-                    Map<String, Map<String, Object>> areaNode = summary.get(area);
-                    for (String room : areaNode.keySet())
-                    {
-                        Map<String, Object> roomNode = areaNode.get(room);
+                    rooms.forEach((room, rows) ->
                         msg.append("Room: " + room).unsafeAppend("<br>\n")
-                            .unsafeAppend("<table border=1><tr><td>Cage</td><td>Id</td><td>Days Since Weight</td></tr>")
-                            .append((HtmlStringBuilder) roomNode.get("html"))
-                            .unsafeAppend("</table><p>\n");
-                    }
+                            .append(TABLE(at(border, 1), TR(TD("Cage"), TD("Id"), TD("Days Since Weight")), rows))
+                            .unsafeAppend("<p>\n"));
                     msg.unsafeAppend("<p>");
-                }
+                });
                 msg.unsafeAppend("<hr>\n");
             }
         }
