@@ -30,16 +30,20 @@ import org.labkey.api.query.QueryService;
 import org.labkey.api.security.User;
 import org.labkey.api.query.UserSchema;
 import org.labkey.api.ldk.notification.AbstractNotification;
+import org.labkey.api.ldk.notification.EmailTables;
 import org.labkey.api.util.DateUtil;
+import org.labkey.api.util.DOM.Renderable;
 import org.labkey.api.util.HtmlString;
 import org.labkey.api.util.HtmlStringBuilder;
 
 
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.util.ArrayList;
 import java.util.Calendar;
 import java.util.Date;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
@@ -141,29 +145,24 @@ public class EmployeeComplianceNotification extends AbstractNotification
         }
         else
         {
-                 //Create header information on this report
-            msg.unsafeAppend("<table border=1 style='border-collapse: collapse;'>")
-                .unsafeAppend("<tr style='font-weight: bold;'><td>Employee ID</td><td>First Name</td><td>Last Name</td><td>Category</td><td>Unit</td><td>Supervisor</td><td>Location</td></tr>\n");
-
-
+            List<Renderable> rows = new ArrayList<>();
             ts.forEach(new Selector.ForEachBlock<>()
             {
                 @Override
                 public void exec(ResultSet rs) throws SQLException
                 {
-                    msg.append(TR(
+                    rows.add(TR(
                         TD(rs.getString("employeeid")),
                         TD(rs.getString("firstName")),
                         TD(rs.getString("lastName")),
                         TD(rs.getString("category")),
                         TD(rs.getString("unit")),
                         TD(rs.getString("supervisor")),
-                        TD(rs.getString("location")))).unsafeAppend("\n");
+                        TD(rs.getString("location"))));
                 }
             });
 
-            msg.unsafeAppend("</table>\n");
-
+            msg.append(EmailTables.bordered(List.of("Employee ID", "First Name", "Last Name", "Category", "Unit", "Supervisor", "Location"), rows));
         }
     }
 }
