@@ -26,6 +26,7 @@ import org.labkey.api.ehr.EHRService;
 import org.labkey.api.ehr.dataentry.DataEntryForm;
 import org.labkey.api.exp.api.StorageProvisioner;
 import org.labkey.api.ldk.notification.EmailLinks;
+import org.labkey.api.ldk.notification.EmailTables;
 import org.labkey.api.ldk.notification.NotificationSection;
 import org.labkey.api.query.FieldKey;
 import org.labkey.api.query.QueryService;
@@ -35,6 +36,7 @@ import org.labkey.api.security.User;
 import org.labkey.api.study.Dataset;
 import org.labkey.api.study.Study;
 import org.labkey.api.study.StudyEntity;
+import org.labkey.api.util.DOM.Renderable;
 import org.labkey.api.util.HtmlString;
 import org.labkey.api.util.HtmlStringBuilder;
 import org.labkey.api.util.PageFlowUtil;
@@ -93,9 +95,7 @@ public class DataEntrySummary implements NotificationSection
 
     protected void getRequestSummary(Container c, final User u, HtmlStringBuilder msg, Set<Study> studies)
     {
-        final HtmlStringBuilder requestTable = HtmlStringBuilder.unsafe("Requests created yesterday:<br>")
-            .unsafeAppend("<table border=1 style='border-collapse: collapse;'><tr style='font-weight: bold;'><td>Form Type</td><td>Total</td></tr>");
-        boolean hasRequests = false;
+        List<Renderable> rows = new ArrayList<>();
 
         for (final Study s : studies)
         {
@@ -110,7 +110,6 @@ public class DataEntrySummary implements NotificationSection
             TableSelector tsRequest = new TableSelector(requestSummary, new SimpleFilter(FieldKey.fromString("created"), getYesterday(), CompareType.DATE_EQUAL), new Sort("-total"));
             if (tsRequest.exists())
             {
-                hasRequests = true;
                 tsRequest.forEach(new Selector.ForEachBlock<>()
                 {
                     @Override
@@ -119,29 +118,21 @@ public class DataEntrySummary implements NotificationSection
                         DataEntryForm form = EHRService.get().getDataEntryForm(rs.getString("formType"), s.getContainer(), u);
                         String label = form == null ? rs.getString("formType") + "*" : form.getLabel();
 
-                        requestTable.append(TR(TD(label), TD(rs.getInt("total"))));
+                        rows.add(TR(TD(label), TD(rs.getInt("total"))));
                     }
                 });
             }
         }
 
-        requestTable.unsafeAppend("</table><p>");
-
-        if (hasRequests)
-        {
-            msg.append(requestTable);
-        }
-        else
-        {
+        if (rows.isEmpty())
             msg.unsafeAppend("No requests were created yesterday<p>");
-        }
+        else
+            msg.unsafeAppend("Requests created yesterday:<br>").append(EmailTables.bordered(List.of("Form Type", "Total"), rows)).unsafeAppend("<p>");
     }
 
     protected void getTaskSummary(Container c, final User u, HtmlStringBuilder msg, Set<Study> studies)
     {
-        boolean hasTasks = false;
-        final HtmlStringBuilder taskTable = HtmlStringBuilder.unsafe("Tasks created yesterday:<br>")
-            .unsafeAppend("<table border=1 style='border-collapse: collapse;'><tr style='font-weight: bold;'><td>Folder</td><td>Form Type</td><td>Total</td></tr>");
+        List<Renderable> rows = new ArrayList<>();
 
         for (final Study s : studies)
         {
@@ -156,7 +147,6 @@ public class DataEntrySummary implements NotificationSection
             TableSelector tsTasks = new TableSelector(taskSummary, new SimpleFilter(FieldKey.fromString("created"), getYesterday(), CompareType.DATE_EQUAL), new Sort("-total"));
             if (tsTasks.exists())
             {
-                hasTasks = true;
                 tsTasks.forEach(new Selector.ForEachBlock<>()
                 {
                     @Override
@@ -165,22 +155,16 @@ public class DataEntrySummary implements NotificationSection
                         DataEntryForm form = EHRService.get().getDataEntryForm(rs.getString("formType"), s.getContainer(), u);
                         String label = form == null ? rs.getString("formType") + "*" : form.getLabel();
 
-                        taskTable.append(TR(TD(s.getContainer().getPath()), TD(label), TD(rs.getInt("total"))));
+                        rows.add(TR(TD(s.getContainer().getPath()), TD(label), TD(rs.getInt("total"))));
                     }
                 });
             }
         }
 
-        taskTable.unsafeAppend("</table><p>");
-
-        if (hasTasks)
-        {
-            msg.append(taskTable);
-        }
-        else
-        {
+        if (rows.isEmpty())
             msg.unsafeAppend("No tasks were created yesterday<p>");
-        }
+        else
+            msg.unsafeAppend("Tasks created yesterday:<br>").append(EmailTables.bordered(List.of("Folder", "Form Type", "Total"), rows)).unsafeAppend("<p>");
     }
 
     @Override
@@ -191,9 +175,7 @@ public class DataEntrySummary implements NotificationSection
 
     protected void getDatasetRowsSummary(Container c, User u, HtmlStringBuilder msg, Set<Study> studies)
     {
-        HtmlStringBuilder results = HtmlStringBuilder.unsafe("Records created yesterday:<br>")
-            .unsafeAppend("<table border=1 style='border-collapse: collapse;'><tr style='font-weight: bold;'><td>Folder</td><td>Dataset Name</td><td>Rows Not Created By Admin</td><td>Public Records Modified</td></tr>");
-        boolean hasResults = false;
+        List<Renderable> rows = new ArrayList<>();
 
         for (final Study s : studies)
         {
@@ -222,26 +204,19 @@ public class DataEntrySummary implements NotificationSection
 
                 if (rowCount > 0 || publicModified > 0)
                 {
-                    results.append(TR(
+                    rows.add(TR(
                         TD(s.getContainer().getPath()),
                         TD(ds.getLabel()),
                         TD(EmailLinks.link(String.valueOf(rowCount), generateUrl(ds, filter))),
                         TD(EmailLinks.link(String.valueOf(publicModified), generateUrl(ds, filter3)))));
-                    hasResults = true;
                 }
             }
         }
 
-        results.unsafeAppend("</table>");
-
-        if (hasResults)
-        {
-            msg.append(results);
-        }
-        else
-        {
+        if (rows.isEmpty())
             msg.unsafeAppend("No records were created yesterday<br>");
-        }
+        else
+            msg.unsafeAppend("Records created yesterday:<br>").append(EmailTables.bordered(List.of("Folder", "Dataset Name", "Rows Not Created By Admin", "Public Records Modified"), rows));
 
         msg.unsafeAppend("<hr>");
     }
