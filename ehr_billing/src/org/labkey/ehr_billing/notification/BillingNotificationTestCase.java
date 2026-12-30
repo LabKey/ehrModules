@@ -283,14 +283,14 @@ public class BillingNotificationTestCase extends AbstractContainerScopingTest
             " active chargeable item record(s) with duplicate name(s) or item code(s).",
             " active charge item(s) missing either a default rate or a default credit alias.",
             "<b>Charge Summary:</b><p>",
-            ">" + PageFlowUtil.filter(CATEGORY) + "</a></td><td align='right'>2.00</td><td align='right'>$7.00</td></tr>",
+            ">" + PageFlowUtil.filter(CATEGORY) + "</a></td><td align=\"right\">2.00</td><td align=\"right\">$7.00</td></tr>",
             ">" + PageFlowUtil.filter("<i>Relative</i> & 1") + "</a></td>",
             "<td>" + PageFlowUtil.filter(INVESTIGATOR) + "</td>",
             ">" + PageFlowUtil.filter(PROJECT) + "</a></td>",
             ">" + PageFlowUtil.filter(ACCOUNT) + "</a></td>",
             "<td>" + PageFlowUtil.filter(PROJECT_NUMBER) + "</td>",
             "<td>" + PageFlowUtil.filter(CATEGORY) + "</td>",
-            "<td style='background-color: yellow;'><a ",
+            "<td style=\"background-color: yellow;\"><a ",
             ADDITIONAL);
 
         assertFalse("Unencoded data in " + body, body.contains("<i>"));

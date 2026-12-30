@@ -36,6 +36,7 @@ import org.labkey.api.ehr_billing.notification.ChargeCategoryInfo;
 import org.labkey.api.ehr_billing.notification.FieldDescriptor;
 import org.labkey.api.ldk.notification.AbstractNotification;
 import org.labkey.api.ldk.notification.EmailLinks;
+import org.labkey.api.ldk.notification.EmailTables;
 import org.labkey.api.module.Module;
 import org.labkey.api.query.FieldKey;
 import org.labkey.api.query.QueryDefinition;
@@ -44,6 +45,7 @@ import org.labkey.api.query.QueryService;
 import org.labkey.api.query.UserSchema;
 import org.labkey.api.security.User;
 import org.labkey.api.settings.AppProps;
+import org.labkey.api.util.DOM.Renderable;
 import org.labkey.api.util.Formats.SafeDecimalFormat;
 import org.labkey.api.util.HtmlString;
 import org.labkey.api.util.HtmlStringBuilder;
@@ -66,8 +68,15 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeMap;
+import java.util.stream.Stream;
 
+import static org.labkey.api.util.DOM.Attribute.align;
+import static org.labkey.api.util.DOM.Attribute.border;
+import static org.labkey.api.util.DOM.Attribute.style;
+import static org.labkey.api.util.DOM.TABLE;
 import static org.labkey.api.util.DOM.TD;
+import static org.labkey.api.util.DOM.TR;
+import static org.labkey.api.util.DOM.at;
 
 /**
  * This class creates a set of billing/finance notifications that uses queries created against ehr_billing tables.
@@ -410,8 +419,9 @@ public class BillingNotification extends AbstractNotification
     {
 
         msg.unsafeAppend("<b>Charge Summary:</b><p>")
-            .append("The table below summarizes projected charges since the last invoice date of " + getDateFormat(c).format(lastInvoiceEnd))
-            .unsafeAppend("<table border=1 style='border-collapse: collapse;'><tr style='font-weight: bold;'><td align='center'>Category</td><td align='center'># Items</td><td align='center'>Amount</td>");
+            .append("The table below summarizes projected charges since the last invoice date of " + getDateFormat(c).format(lastInvoiceEnd));
+
+        List<Renderable> summaryRows = new ArrayList<>();
         for (String category : categoryInfoMap.keySet())
         {
             ChargeCategoryInfo categoryInfo = categoryInfoMap.get(category);
@@ -424,14 +434,16 @@ public class BillingNotification extends AbstractNotification
 
             if (null != url)
             {
-                msg.unsafeAppend("<tr><td>").append(LinkBuilder.simpleLink(category, url))
-                    .unsafeAppend("</td><td align='right'>").append(_numItemsFormat.format(categoryInfo.getTotalQuantity()))
-                    .unsafeAppend("</td><td align='right'>").append(_dollarFormat.format(categoryInfo.getTotalCost()))
-                    .unsafeAppend("</td></tr>");
+                summaryRows.add(TR(
+                    TD(LinkBuilder.simpleLink(category, url).getHtmlString()),
+                    TD(at(align, "right"), _numItemsFormat.format(categoryInfo.getTotalQuantity())),
+                    TD(at(align, "right"), _dollarFormat.format(categoryInfo.getTotalCost()))));
             }
         }
-        msg.unsafeAppend("</table><br><br>")
-            .unsafeAppend("The tables below highlight any suspicious or abnormal items, grouped by project.  These will not necessarily be problems, but may warrant investigation.<br><br>");
+        msg.append(TABLE(at(border, 1, style, "border-collapse: collapse;"),
+                TR(at(style, "font-weight: bold;"), Stream.of("Category", "# Items", "Amount").map(header -> TD(at(align, "center"), header))),
+                summaryRows))
+            .unsafeAppend("<br><br>The tables below highlight any suspicious or abnormal items, grouped by project.  These will not necessarily be problems, but may warrant investigation.<br><br>");
 
         for (String financialAnalyst : dataMap.keySet())
         {
@@ -454,14 +466,11 @@ public class BillingNotification extends AbstractNotification
                 }
             }
 
-            msg.unsafeAppend("<table border=1 style='border-collapse: collapse;'><tr style='font-weight: bold;'><td>Financial Analyst</td><td>Project</td><td>Account</td><td>Institution Project Number</td><td>Category</td>");
-            for (FieldDescriptor fd : foundCols)
-            {
-                msg.append(TD(fd.getLabel()));
-            }
-            msg.unsafeAppend("</tr>");
+            List<String> headers = new ArrayList<>(List.of("Financial Analyst", "Project", "Account", "Institution Project Number", "Category"));
+            foundCols.forEach(fd -> headers.add(fd.getLabel()));
 
             //then append the rows
+            List<Renderable> rows = new ArrayList<>();
             for (String key : dataMap.get(financialAnalyst).keySet())
             {
                 String[] tokens = key.split("<>");
@@ -475,9 +484,6 @@ public class BillingNotification extends AbstractNotification
                         projUrl.addParameter("query.project~isblank", "");
                     else
                         projUrl.addParameter("query.project~eq", tokens[1]);
-                    msg.unsafeAppend("<tr>")
-                        .append(TD(financialAnalyst))    //the FA
-                        .append(TD(EmailLinks.link(tokens[1], projUrl)));
 
                     ActionURL accountUrl = null;
                     Container financeContainer = EHR_BillingManager.get().getBillingContainer(containerMap.get(category));
@@ -486,16 +492,12 @@ public class BillingNotification extends AbstractNotification
                         accountUrl = getExecuteQueryUrl(financeContainer, _ehrBillingSchemaName, "aliases", null).addParameter("query.alias~eq", tokens[2]);
                     }
 
-                    if (accountUrl != null)
-                    {
-                        msg.append(TD(EmailLinks.link(tokens[2], accountUrl)));
-                    }
-                    else
-                    {
-                        msg.append(TD(tokens[2]));
-                    }
-
-                    msg.append(TD(tokens[3])).append(TD(category));
+                    List<Renderable> cells = new ArrayList<>();
+                    cells.add(TD(financialAnalyst));    //the FA
+                    cells.add(TD(EmailLinks.link(tokens[1], projUrl)));
+                    cells.add(accountUrl != null ? TD(EmailLinks.link(tokens[2], accountUrl)) : TD(tokens[2]));
+                    cells.add(TD(tokens[3]));
+                    cells.add(TD(category));
 
                     for (FieldDescriptor fd : foundCols)
                     {
@@ -503,23 +505,19 @@ public class BillingNotification extends AbstractNotification
                         {
                             // getFilter() returns a query string fragment
                             ActionURL url = projUrl.clone().addParameters(PageFlowUtil.fromQueryString(fd.getFilter()));
-                            if (fd.isShouldHighlight())
-                                msg.unsafeAppend("<td style='background-color: yellow;'>");
-                            else
-                                msg.unsafeAppend("<td>");
-                            msg.append(EmailLinks.link(String.valueOf(totals.get(fd.getFieldName())), url)).unsafeAppend("</td>");
+                            cells.add(TD(at(fd.isShouldHighlight(), style, "background-color: yellow;"), EmailLinks.link(String.valueOf(totals.get(fd.getFieldName())), url)));
                         }
                         else
                         {
-                            msg.unsafeAppend("<td></td>");
+                            cells.add(TD());
                         }
                     }
 
-                    msg.unsafeAppend("</tr>");
+                    rows.add(TR(cells));
                 }
             }
 
-            msg.unsafeAppend("</table><br><br>");
+            msg.append(EmailTables.bordered(headers, rows)).unsafeAppend("<br><br>");
         }
 
         msg.unsafeAppend("<hr><p>");
