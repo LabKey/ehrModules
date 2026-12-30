@@ -31,8 +31,8 @@ import org.labkey.api.module.Module;
 import org.labkey.api.query.FieldKey;
 import org.labkey.api.query.QueryService;
 import org.labkey.api.security.User;
+import org.labkey.api.util.DOM.Renderable;
 import org.labkey.api.util.HtmlString;
-import org.labkey.api.util.HtmlStringBuilder;
 import org.labkey.api.util.logging.LogHelper;
 import org.labkey.api.view.ActionURL;
 
@@ -46,6 +46,19 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.function.Function;
+
+import static org.labkey.api.util.DOM.A;
+import static org.labkey.api.util.DOM.Attribute.href;
+import static org.labkey.api.util.DOM.Attribute.style;
+import static org.labkey.api.util.DOM.H4;
+import static org.labkey.api.util.DOM.HTML;
+import static org.labkey.api.util.DOM.P;
+import static org.labkey.api.util.DOM.TABLE;
+import static org.labkey.api.util.DOM.TD;
+import static org.labkey.api.util.DOM.TH;
+import static org.labkey.api.util.DOM.TR;
+import static org.labkey.api.util.DOM.at;
+import static org.labkey.api.util.DOM.createHtml;
 
 /**
  * A daily notification made of {@link DataValidationCheck}s, each rendered as its own section. Checks with no rows are
@@ -195,60 +208,50 @@ public abstract class AbstractDataValidationNotification extends AbstractEHRNoti
     {
         List<CheckResult> toReport = results.stream().filter(r -> r.error() != null || !r.rows().isEmpty()).toList();
         if (toReport.isEmpty())
-            return sendWhenNoIssues ? HtmlStringBuilder.unsafe("<html><h4>").append(NO_ISSUES_MESSAGE).unsafeAppend("</h4></html>").getHtmlString() : null;
+            return sendWhenNoIssues ? createHtml(HTML(H4(NO_ISSUES_MESSAGE))) : null;
 
-        HtmlStringBuilder html = HtmlStringBuilder.unsafe("<html>");
-        toReport.forEach(result -> renderSection(result, participantUrl, formatter, html));
-        html.unsafeAppend("</html>");
-        return html.getHtmlString();
+        return createHtml(HTML(toReport.stream().map(result -> renderSection(result, participantUrl, formatter))));
     }
 
-    private static void renderSection(CheckResult result, Function<String, String> participantUrl, Function<Object, String> formatter, HtmlStringBuilder html)
+    private static List<Renderable> renderSection(CheckResult result, Function<String, String> participantUrl, Function<Object, String> formatter)
     {
         DataValidationCheck check = result.check();
-        html.unsafeAppend("<h4>").append(check.title()).unsafeAppend("</h4>");
+        List<Renderable> section = new ArrayList<>();
+        section.add(H4(check.title()));
         if (check.description() != null)
-            html.unsafeAppend("<p>").append(check.description()).unsafeAppend("</p>");
+            section.add(P(check.description()));
 
         if (result.error() != null)
         {
-            html.unsafeAppend("<p style=\"").append(FLAGGED_STYLE).unsafeAppend("\">").append(CHECK_FAILED_MESSAGE)
-                    .append(result.error()).unsafeAppend("</p>");
-            return;
+            section.add(P(at(style, FLAGGED_STYLE), CHECK_FAILED_MESSAGE, result.error()));
+            return section;
         }
 
-        html.unsafeAppend("<table style=\"border-collapse: collapse;\"><tr>");
-        for (DataValidationColumn column : check.columns())
-            html.unsafeAppend("<th style=\"").append(CELL_STYLE).unsafeAppend("\">").append(column.label()).unsafeAppend("</th>");
-        html.unsafeAppend("</tr>");
-
-        for (int i = 0; i < result.rows().size(); i++)
+        List<Renderable> rows = new ArrayList<>();
+        for (Map<FieldKey, Object> row : result.rows())
         {
-            Map<FieldKey, Object> row = result.rows().get(i);
-            html.unsafeAppend("<tr style=\"background-color:").append(i % 2 == 0 ? "#f2f2f2" : "#fff").unsafeAppend("\">");
-            for (DataValidationColumn column : check.columns())
-                renderCell(column, row, participantUrl, formatter, html);
-            html.unsafeAppend("</tr>");
+            String color = rows.size() % 2 == 0 ? "#f2f2f2" : "#fff";
+            rows.add(TR(at(style, "background-color:" + color),
+                check.columns().stream().map(column -> renderCell(column, row, participantUrl, formatter))));
         }
-        html.unsafeAppend("</table>");
+        section.add(TABLE(at(style, "border-collapse: collapse;"),
+            TR(check.columns().stream().map(column -> TH(at(style, CELL_STYLE), column.label()))),
+            rows));
 
         if (result.total() > result.rows().size())
-            html.unsafeAppend("<p>Showing the first ").append(result.rows().size()).append(" of ").append(result.total()).unsafeAppend(".</p>");
-        html.unsafeAppend("<p><a href=\"").append(result.viewAllUrl()).unsafeAppend("\">").append(VIEW_ALL_LINK_TEXT).unsafeAppend("</a></p>");
+            section.add(P("Showing the first ", result.rows().size(), " of ", result.total(), "."));
+        section.add(P(A(at(href, result.viewAllUrl()), VIEW_ALL_LINK_TEXT)));
+        return section;
     }
 
-    private static void renderCell(DataValidationColumn column, Map<FieldKey, Object> row, Function<String, String> participantUrl, Function<Object, String> formatter, HtmlStringBuilder html)
+    private static Renderable renderCell(DataValidationColumn column, Map<FieldKey, Object> row, Function<String, String> participantUrl, Function<Object, String> formatter)
     {
         Object value = row.get(column.fieldKey());
         String text = value == null ? column.emptyText() : formatter.apply(value);
         boolean flagged = column.flaggedBy() != null && Boolean.TRUE.equals(row.get(column.flaggedBy()));
 
-        html.unsafeAppend("<td style=\"").append(CELL_STYLE).append(flagged ? FLAGGED_STYLE : "").unsafeAppend("\">");
-        if (column.isSubjectId() && value != null)
-            html.unsafeAppend("<a href=\"").append(participantUrl.apply(text)).unsafeAppend("\">").append(text).unsafeAppend("</a>");
-        else
-            html.append(text);
-        html.unsafeAppend("</td>");
+        return TD(at(style, CELL_STYLE + (flagged ? FLAGGED_STYLE : "")),
+            column.isSubjectId() && value != null ? A(at(href, participantUrl.apply(text)), text) : text);
     }
 
     public static class TestCase extends Assert
