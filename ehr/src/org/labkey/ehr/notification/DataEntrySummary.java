@@ -17,7 +17,6 @@ package org.labkey.ehr.notification;
 
 import org.labkey.api.data.CompareType;
 import org.labkey.api.data.Container;
-import org.labkey.api.data.Selector;
 import org.labkey.api.data.SimpleFilter;
 import org.labkey.api.data.Sort;
 import org.labkey.api.data.TableInfo;
@@ -43,8 +42,6 @@ import org.labkey.api.util.PageFlowUtil;
 import org.labkey.api.view.ActionURL;
 import org.labkey.ehr.EHRManager;
 
-import java.sql.ResultSet;
-import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.Calendar;
 import java.util.Collections;
@@ -110,16 +107,11 @@ public class DataEntrySummary implements NotificationSection
             TableSelector tsRequest = new TableSelector(requestSummary, new SimpleFilter(FieldKey.fromString("created"), getYesterday(), CompareType.DATE_EQUAL), new Sort("-total"));
             if (tsRequest.exists())
             {
-                tsRequest.forEach(new Selector.ForEachBlock<>()
-                {
-                    @Override
-                    public void exec(ResultSet rs) throws SQLException
-                    {
-                        DataEntryForm form = EHRService.get().getDataEntryForm(rs.getString("formType"), s.getContainer(), u);
-                        String label = form == null ? rs.getString("formType") + "*" : form.getLabel();
+                tsRequest.forEach(rs -> {
+                    DataEntryForm form = EHRService.get().getDataEntryForm(rs.getString("formType"), s.getContainer(), u);
+                    String label = form == null ? rs.getString("formType") + "*" : form.getLabel();
 
-                        rows.add(TR(TD(label), TD(rs.getInt("total"))));
-                    }
+                    rows.add(TR(TD(label), TD(rs.getInt("total"))));
                 });
             }
         }
@@ -147,16 +139,11 @@ public class DataEntrySummary implements NotificationSection
             TableSelector tsTasks = new TableSelector(taskSummary, new SimpleFilter(FieldKey.fromString("created"), getYesterday(), CompareType.DATE_EQUAL), new Sort("-total"));
             if (tsTasks.exists())
             {
-                tsTasks.forEach(new Selector.ForEachBlock<>()
-                {
-                    @Override
-                    public void exec(ResultSet rs) throws SQLException
-                    {
-                        DataEntryForm form = EHRService.get().getDataEntryForm(rs.getString("formType"), s.getContainer(), u);
-                        String label = form == null ? rs.getString("formType") + "*" : form.getLabel();
+                tsTasks.forEach(rs -> {
+                    DataEntryForm form = EHRService.get().getDataEntryForm(rs.getString("formType"), s.getContainer(), u);
+                    String label = form == null ? rs.getString("formType") + "*" : form.getLabel();
 
-                        rows.add(TR(TD(s.getContainer().getPath()), TD(label), TD(rs.getInt("total"))));
-                    }
+                    rows.add(TR(TD(s.getContainer().getPath()), TD(label), TD(rs.getInt("total"))));
                 });
             }
         }
@@ -179,8 +166,7 @@ public class DataEntrySummary implements NotificationSection
 
         for (final Study s : studies)
         {
-            List<Dataset> datasets = new ArrayList<>();
-            datasets.addAll(s.getDatasets());
+            List<Dataset> datasets = new ArrayList<>(s.getDatasets());
             datasets.sort(Comparator.comparing(StudyEntity::getLabel, String.CASE_INSENSITIVE_ORDER));
 
             for (Dataset ds : datasets)
@@ -208,7 +194,8 @@ public class DataEntrySummary implements NotificationSection
                         TD(s.getContainer().getPath()),
                         TD(ds.getLabel()),
                         TD(EmailLinks.link(String.valueOf(rowCount), generateUrl(ds, filter))),
-                        TD(EmailLinks.link(String.valueOf(publicModified), generateUrl(ds, filter3)))));
+                        TD(EmailLinks.link(String.valueOf(publicModified), generateUrl(ds, filter3)))
+                    ));
                 }
             }
         }
