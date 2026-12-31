@@ -17,7 +17,6 @@ package org.labkey.ehr.notification;
 
 import org.labkey.api.data.CompareType;
 import org.labkey.api.data.Container;
-import org.labkey.api.data.Selector;
 import org.labkey.api.data.SimpleFilter;
 import org.labkey.api.data.Sort;
 import org.labkey.api.data.TableInfo;
@@ -26,6 +25,7 @@ import org.labkey.api.ehr.EHRService;
 import org.labkey.api.ehr.dataentry.DataEntryForm;
 import org.labkey.api.exp.api.StorageProvisioner;
 import org.labkey.api.ldk.notification.EmailLinks;
+import org.labkey.api.ldk.notification.EmailTables;
 import org.labkey.api.ldk.notification.NotificationSection;
 import org.labkey.api.query.FieldKey;
 import org.labkey.api.query.QueryService;
@@ -35,12 +35,13 @@ import org.labkey.api.security.User;
 import org.labkey.api.study.Dataset;
 import org.labkey.api.study.Study;
 import org.labkey.api.study.StudyEntity;
+import org.labkey.api.util.DOM.Renderable;
+import org.labkey.api.util.HtmlString;
+import org.labkey.api.util.HtmlStringBuilder;
 import org.labkey.api.util.PageFlowUtil;
 import org.labkey.api.view.ActionURL;
 import org.labkey.ehr.EHRManager;
 
-import java.sql.ResultSet;
-import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.Calendar;
 import java.util.Collections;
@@ -48,6 +49,9 @@ import java.util.Comparator;
 import java.util.Date;
 import java.util.List;
 import java.util.Set;
+
+import static org.labkey.api.util.DOM.TD;
+import static org.labkey.api.util.DOM.TR;
 
 /**
  * User: bimber
@@ -61,23 +65,21 @@ public class DataEntrySummary implements NotificationSection
     }
 
     @Override
-    public String getMessage(Container c, User u)
+    public HtmlString getHtmlBody(Container c, User u)
     {
-        final StringBuilder msg = new StringBuilder();
-
         Set<Study> studies = EHRManager.get().getEhrStudies(u);
         if (studies == null || studies.isEmpty())
             return null;
 
-        msg.append("<b>EHR Data Entry Summary:</b><p>");
+        final HtmlStringBuilder msg = HtmlStringBuilder.unsafe("<b>EHR Data Entry Summary:</b><p>");
 
         getTaskSummary(c, u, msg, studies);
         getRequestSummary(c, u, msg, studies);
         getDatasetRowsSummary(c, u, msg, studies);
 
-        msg.append("<hr>");
+        msg.unsafeAppend("<hr>");
 
-        return msg.toString();
+        return msg.getHtmlString();
     }
 
     protected Date getYesterday()
@@ -88,13 +90,9 @@ public class DataEntrySummary implements NotificationSection
         return yesterday.getTime();
     }
 
-    protected void getRequestSummary(Container c, final User u, StringBuilder msg, Set<Study> studies)
+    protected void getRequestSummary(Container c, final User u, HtmlStringBuilder msg, Set<Study> studies)
     {
-        final StringBuilder requestTable  = new StringBuilder();
-
-        requestTable.append("Requests created yesterday:<br>");
-        requestTable.append("<table border=1 style='border-collapse: collapse;'><tr style='font-weight: bold;'><td>Form Type</td><td>Total</td></tr>");
-        boolean hasRequests = false;
+        List<Renderable> rows = new ArrayList<>();
 
         for (final Study s : studies)
         {
@@ -109,40 +107,24 @@ public class DataEntrySummary implements NotificationSection
             TableSelector tsRequest = new TableSelector(requestSummary, new SimpleFilter(FieldKey.fromString("created"), getYesterday(), CompareType.DATE_EQUAL), new Sort("-total"));
             if (tsRequest.exists())
             {
-                hasRequests = true;
-                tsRequest.forEach(new Selector.ForEachBlock<>()
-                {
-                    @Override
-                    public void exec(ResultSet rs) throws SQLException
-                    {
-                        DataEntryForm form = EHRService.get().getDataEntryForm(rs.getString("formType"), s.getContainer(), u);
-                        String label = form == null ? rs.getString("formType") + "*" : form.getLabel();
+                tsRequest.forEach(rs -> {
+                    DataEntryForm form = EHRService.get().getDataEntryForm(rs.getString("formType"), s.getContainer(), u);
+                    String label = form == null ? rs.getString("formType") + "*" : form.getLabel();
 
-                        requestTable.append("<tr><td>" + label + "</td><td>" + rs.getInt("total") + "</td></tr>");
-                    }
+                    rows.add(TR(TD(label), TD(rs.getInt("total"))));
                 });
             }
         }
 
-        requestTable.append("</table><p>");
-
-        if (hasRequests)
-        {
-            msg.append(requestTable);
-        }
+        if (rows.isEmpty())
+            msg.unsafeAppend("No requests were created yesterday<p>");
         else
-        {
-            msg.append("No requests were created yesterday<p>");
-        }
+            msg.unsafeAppend("Requests created yesterday:<br>").append(EmailTables.bordered(List.of("Form Type", "Total"), rows)).unsafeAppend("<p>");
     }
 
-    protected void getTaskSummary(Container c, final User u, StringBuilder msg, Set<Study> studies)
+    protected void getTaskSummary(Container c, final User u, HtmlStringBuilder msg, Set<Study> studies)
     {
-        boolean hasTasks = false;
-        final StringBuilder taskTable = new StringBuilder();
-
-        taskTable.append("Tasks created yesterday:<br>");
-        taskTable.append("<table border=1 style='border-collapse: collapse;'><tr style='font-weight: bold;'><td>Folder</td><td>Form Type</td><td>Total</td></tr>");
+        List<Renderable> rows = new ArrayList<>();
 
         for (final Study s : studies)
         {
@@ -157,31 +139,19 @@ public class DataEntrySummary implements NotificationSection
             TableSelector tsTasks = new TableSelector(taskSummary, new SimpleFilter(FieldKey.fromString("created"), getYesterday(), CompareType.DATE_EQUAL), new Sort("-total"));
             if (tsTasks.exists())
             {
-                hasTasks = true;
-                tsTasks.forEach(new Selector.ForEachBlock<>()
-                {
-                    @Override
-                    public void exec(ResultSet rs) throws SQLException
-                    {
-                        DataEntryForm form = EHRService.get().getDataEntryForm(rs.getString("formType"), s.getContainer(), u);
-                        String label = form == null ? rs.getString("formType") + "*" : form.getLabel();
+                tsTasks.forEach(rs -> {
+                    DataEntryForm form = EHRService.get().getDataEntryForm(rs.getString("formType"), s.getContainer(), u);
+                    String label = form == null ? rs.getString("formType") + "*" : form.getLabel();
 
-                        taskTable.append("<tr><td>" + s.getContainer().getPath() + "</td><td>" + label + "</td><td>" + rs.getInt("total") + "</td></tr>");
-                    }
+                    rows.add(TR(TD(s.getContainer().getPath()), TD(label), TD(rs.getInt("total"))));
                 });
             }
         }
 
-        taskTable.append("</table><p>");
-
-        if (hasTasks)
-        {
-            msg.append(taskTable);
-        }
+        if (rows.isEmpty())
+            msg.unsafeAppend("No tasks were created yesterday<p>");
         else
-        {
-            msg.append("No tasks were created yesterday<p>");
-        }
+            msg.unsafeAppend("Tasks created yesterday:<br>").append(EmailTables.bordered(List.of("Folder", "Form Type", "Total"), rows)).unsafeAppend("<p>");
     }
 
     @Override
@@ -190,17 +160,13 @@ public class DataEntrySummary implements NotificationSection
         return true;
     }
 
-    protected void getDatasetRowsSummary(Container c, User u, StringBuilder msg, Set<Study> studies)
+    protected void getDatasetRowsSummary(Container c, User u, HtmlStringBuilder msg, Set<Study> studies)
     {
-        StringBuilder results = new StringBuilder();
-        boolean hasResults = false;
-        results.append("Records created yesterday:<br>");
-        results.append("<table border=1 style='border-collapse: collapse;'><tr style='font-weight: bold;'><td>Folder</td><td>Dataset Name</td><td>Rows Not Created By Admin</td><td>Public Records Modified</td></tr>");
+        List<Renderable> rows = new ArrayList<>();
 
         for (final Study s : studies)
         {
-            List<Dataset> datasets = new ArrayList<>();
-            datasets.addAll(s.getDatasets());
+            List<Dataset> datasets = new ArrayList<>(s.getDatasets());
             datasets.sort(Comparator.comparing(StudyEntity::getLabel, String.CASE_INSENSITIVE_ORDER));
 
             for (Dataset ds : datasets)
@@ -224,24 +190,22 @@ public class DataEntrySummary implements NotificationSection
 
                 if (rowCount > 0 || publicModified > 0)
                 {
-                    results.append("<tr><td>" + PageFlowUtil.filter(s.getContainer().getPath()) + "</td><td>" + PageFlowUtil.filter(ds.getLabel()) + "</td><td>" + EmailLinks.link(String.valueOf(rowCount), generateUrl(ds, filter)) + "</td><td>" + EmailLinks.link(String.valueOf(publicModified), generateUrl(ds, filter3)) + "</td></tr>");
-                    hasResults = true;
+                    rows.add(TR(
+                        TD(s.getContainer().getPath()),
+                        TD(ds.getLabel()),
+                        TD(EmailLinks.link(String.valueOf(rowCount), generateUrl(ds, filter))),
+                        TD(EmailLinks.link(String.valueOf(publicModified), generateUrl(ds, filter3)))
+                    ));
                 }
             }
         }
 
-        results.append("</table>");
-
-        if (hasResults)
-        {
-            msg.append(results);
-        }
+        if (rows.isEmpty())
+            msg.unsafeAppend("No records were created yesterday<br>");
         else
-        {
-            msg.append("No records were created yesterday<br>");
-        }
+            msg.unsafeAppend("Records created yesterday:<br>").append(EmailTables.bordered(List.of("Folder", "Dataset Name", "Rows Not Created By Admin", "Public Records Modified"), rows));
 
-        msg.append("<hr>");
+        msg.unsafeAppend("<hr>");
     }
 
     private ActionURL generateUrl(Dataset ds, SimpleFilter filter)

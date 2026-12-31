@@ -35,6 +35,8 @@ import org.labkey.api.ehr_billing.notification.BillingNotificationProvider;
 import org.labkey.api.ehr_billing.notification.ChargeCategoryInfo;
 import org.labkey.api.ehr_billing.notification.FieldDescriptor;
 import org.labkey.api.ldk.notification.AbstractNotification;
+import org.labkey.api.ldk.notification.EmailLinks;
+import org.labkey.api.ldk.notification.EmailTables;
 import org.labkey.api.module.Module;
 import org.labkey.api.query.FieldKey;
 import org.labkey.api.query.QueryDefinition;
@@ -42,7 +44,12 @@ import org.labkey.api.query.QueryException;
 import org.labkey.api.query.QueryService;
 import org.labkey.api.query.UserSchema;
 import org.labkey.api.security.User;
+import org.labkey.api.settings.AppProps;
+import org.labkey.api.util.DOM.Renderable;
 import org.labkey.api.util.Formats.SafeDecimalFormat;
+import org.labkey.api.util.HtmlString;
+import org.labkey.api.util.HtmlStringBuilder;
+import org.labkey.api.util.LinkBuilder;
 import org.labkey.api.util.PageFlowUtil;
 import org.labkey.api.view.ActionURL;
 import org.labkey.ehr_billing.EHR_BillingManager;
@@ -61,6 +68,15 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeMap;
+import java.util.stream.Stream;
+
+import static org.labkey.api.util.DOM.Attribute.align;
+import static org.labkey.api.util.DOM.Attribute.border;
+import static org.labkey.api.util.DOM.Attribute.style;
+import static org.labkey.api.util.DOM.TABLE;
+import static org.labkey.api.util.DOM.TD;
+import static org.labkey.api.util.DOM.TR;
+import static org.labkey.api.util.DOM.at;
 
 /**
  * This class creates a set of billing/finance notifications that uses queries created against ehr_billing tables.
@@ -78,6 +94,7 @@ public class BillingNotification extends AbstractNotification
     protected static final SafeDecimalFormat _dollarFormat = new SafeDecimalFormat("$###,##0.00");
     protected static final SafeDecimalFormat _numItemsFormat = new SafeDecimalFormat("###,##0.00");
     private static final String _ehrBillingSchemaName = EHR_BillingSchema.NAME;
+    private static final String ALIAS_INFO_VIEW = "Alias Info";
 
     public BillingNotification(Module module, BillingNotificationProvider provider)
     {
@@ -128,7 +145,7 @@ public class BillingNotification extends AbstractNotification
     }
 
     @Override
-    public String getMessageBodyHTML(Container c, User u)
+    public HtmlString getHtmlBody(Container c, User u)
     {
         String centerName = getCenterName();
         Container billingContainer = EHR_BillingManager.get().getBillingContainer(c);
@@ -141,10 +158,9 @@ public class BillingNotification extends AbstractNotification
             return null;
         }
 
-        StringBuilder msg = new StringBuilder();
-
         Date now = new Date();
-        msg.append(getDescription() + "  Notification was run on: " + getDateFormat(c).format(now) + " at " + _timeFormat.format(now) + ".<p>");
+        HtmlStringBuilder msg = HtmlStringBuilder.of(getDescription())
+            .append("  Notification was run on: " + getDateFormat(c).format(now) + " at " + _timeFormat.format(now) + ".").unsafeAppend("<p>");
 
         Date lastInvoiceDate = getLastInvoiceDate(c, u);
         Map<String, String> categoryToQuery = _notificationProvider.getCategoriesToQuery();
@@ -197,14 +213,14 @@ public class BillingNotification extends AbstractNotification
         chargesMissingRates(billingContainer, u, msg);
         addCenterSpecificNotifications(_notificationProvider.getAdditionalNotifications(u), msg);
 
-        return msg.toString();
+        return msg.getHtmlString();
     }
 
-    private void addCenterSpecificNotifications(List<StringBuilder> additionalMessages, StringBuilder msg)
+    private void addCenterSpecificNotifications(List<HtmlString> additionalMessages, HtmlStringBuilder msg)
     {
         if (null != additionalMessages)
         {
-            for (StringBuilder notification : additionalMessages)
+            for (HtmlString notification : additionalMessages)
             {
                 msg.append(notification);
             }
@@ -257,32 +273,32 @@ public class BillingNotification extends AbstractNotification
             return "are";
     }
 
-    private void simpleAlert(Container c, User u, StringBuilder msg, String schemaName, String queryName, String message)
+    private void simpleAlert(Container c, User u, HtmlStringBuilder msg, String schemaName, String queryName, String message)
     {
-        TableInfo ti = QueryService.get().getUserSchema(u, c, schemaName).getTable(queryName);
-        TableSelector ts = new TableSelector(ti);
-        long count = ts.getRowCount();
-        if (count > 0)
-        {
-            msg.append("<b>Warning: There " + getSingularOrPluralBasedOnCount(count) + " " + count + " " + message + "</b><p>");
-            msg.append("<a href='" + createURL(c, schemaName, queryName, null) + "'>Click here to view them</a>");
-            msg.append("<hr>");
-        }
+        simpleAlert(c, u, msg, schemaName, queryName, message, null, null);
     }
 
-    private void getInvalidProjectAliases(Container c, User u, StringBuilder msg, String centerName)
+    private void simpleAlert(Container c, User u, HtmlStringBuilder msg, String schemaName, String queryName, String message, @Nullable String viewName, @Nullable SimpleFilter filter)
     {
-        TableInfo ti = QueryService.get().getUserSchema(u, c, "ehr").getTable("project");
-        SimpleFilter filter = new SimpleFilter(FieldKey.fromString("account"), ",", CompareType.CONTAINS);
+        TableInfo ti = QueryService.get().getUserSchema(u, c, schemaName).getTable(queryName);
         TableSelector ts = new TableSelector(ti, filter, null);
         long count = ts.getRowCount();
         if (count > 0)
         {
-            msg.append("<b>Warning: There " + getSingularOrPluralBasedOnCount(count) + " " + count + " " + centerName + " project(s) with duplicate active accounts.</b><p>");
-            msg.append("<a href='" + createURL(c, "ehr", "project", "Alias Info") +
-                    "&" + filter.toQueryString("query") + "'>Click here to view them</a>");
-            msg.append("<hr>");
+            msg.unsafeAppend("<b>").append("Warning: There " + getSingularOrPluralBasedOnCount(count) + " " + count + " " + message).unsafeAppend("</b><p>");
+            appendViewLink(msg, getExecuteQueryUrl(c, schemaName, queryName, viewName, filter));
         }
+    }
+
+    private void appendViewLink(HtmlStringBuilder msg, ActionURL url)
+    {
+        msg.append(EmailLinks.link("Click here to view them", url)).unsafeAppend("<hr>");
+    }
+
+    private void getInvalidProjectAliases(Container c, User u, HtmlStringBuilder msg, String centerName)
+    {
+        SimpleFilter filter = new SimpleFilter(FieldKey.fromString("account"), ",", CompareType.CONTAINS);
+        simpleAlert(c, u, msg, "ehr", "project", centerName + " project(s) with duplicate active accounts.", ALIAS_INFO_VIEW, filter);
     }
 
     private void getProjectSummary(Container c, User u, final Calendar start, Calendar endDate, final String categoryName,
@@ -396,34 +412,38 @@ public class BillingNotification extends AbstractNotification
         categoryInfoMap.put(categoryName, categoryInfo);
     }
 
-    protected void createChargeSummaryReport(final StringBuilder msg, Date lastInvoiceEnd, Calendar start, Calendar endDate,
+    protected void createChargeSummaryReport(final HtmlStringBuilder msg, Date lastInvoiceEnd, Calendar start, Calendar endDate,
                                              final Map<String, Map<String, Map<String, Map<String, Integer>>>> dataMap,
                                              final Map<String, ChargeCategoryInfo> categoryInfoMap, Map<String, String> categoryToQuery,
                                              Map<String, Container> containerMap, Container c, List<FieldDescriptor> fields)
     {
 
-        String centerSpecificBillingSchema = _notificationProvider.getCenterSpecificBillingSchema();
+        msg.unsafeAppend("<b>Charge Summary:</b><p>")
+            .append("The table below summarizes projected charges since the last invoice date of " + getDateFormat(c).format(lastInvoiceEnd));
 
-        msg.append("<b>Charge Summary:</b><p>");
-        msg.append("The table below summarizes projected charges since the last invoice date of " + getDateFormat(c).format(lastInvoiceEnd));
-
-        msg.append("<table border=1 style='border-collapse: collapse;'><tr style='font-weight: bold;'><td align='center'>Category</td><td align='center'># Items</td><td align='center'>Amount</td>");
+        List<Renderable> summaryRows = new ArrayList<>();
         for (String category : categoryInfoMap.keySet())
         {
             ChargeCategoryInfo categoryInfo = categoryInfoMap.get(category);
             Container container = containerMap.get(category);
             String url;
             if (categoryToQuery.containsKey(category))
-                url = createURL(container, centerSpecificBillingSchema, categoryToQuery.get(category), null) + "&query.param.StartDate=" + getDateFormat(c).format(start.getTime()) + "&query.param.EndDate=" + getDateFormat(c).format(endDate.getTime());
+                url = EmailLinks.absolute(getChargesUrl(container, categoryToQuery.get(category), c, start, endDate));
             else
-                url = categoryInfo.getCategoryURL();
+                url = getAbsoluteUrl(categoryInfo.getCategoryURL());
 
             if (null != url)
-                msg.append("<tr><td><a href='" + PageFlowUtil.filter(url) + "'>" + PageFlowUtil.filter(category) + "</a></td><td align='right'>" + PageFlowUtil.filter(_numItemsFormat.format(categoryInfo.getTotalQuantity())) + "</td><td align='right'>" + PageFlowUtil.filter(_dollarFormat.format(categoryInfo.getTotalCost())) + "</td></tr>");
+            {
+                summaryRows.add(TR(
+                    TD(LinkBuilder.simpleLink(category, url).getHtmlString()),
+                    TD(at(align, "right"), _numItemsFormat.format(categoryInfo.getTotalQuantity())),
+                    TD(at(align, "right"), _dollarFormat.format(categoryInfo.getTotalCost()))));
+            }
         }
-        msg.append("</table><br><br>");
-
-        msg.append("The tables below highlight any suspicious or abnormal items, grouped by project.  These will not necessarily be problems, but may warrant investigation.<br><br>");
+        msg.append(TABLE(at(border, 1, style, "border-collapse: collapse;"),
+                TR(at(style, "font-weight: bold;"), Stream.of("Category", "# Items", "Amount").map(header -> TD(at(align, "center"), header))),
+                summaryRows))
+            .unsafeAppend("<br><br>The tables below highlight any suspicious or abnormal items, grouped by project.  These will not necessarily be problems, but may warrant investigation.<br><br>");
 
         for (String financialAnalyst : dataMap.keySet())
         {
@@ -446,14 +466,11 @@ public class BillingNotification extends AbstractNotification
                 }
             }
 
-            msg.append("<table border=1 style='border-collapse: collapse;'><tr style='font-weight: bold;'><td>Financial Analyst</td><td>Project</td><td>Account</td><td>Institution Project Number</td><td>Category</td>");
-            for (FieldDescriptor fd : foundCols)
-            {
-                msg.append("<td>" + fd.getLabel() + "</td>");
-            }
-            msg.append("</tr>");
+            List<String> headers = new ArrayList<>(List.of("Financial Analyst", "Project", "Account", "Institution Project Number", "Category"));
+            foundCols.forEach(fd -> headers.add(fd.getLabel()));
 
             //then append the rows
+            List<Renderable> rows = new ArrayList<>();
             for (String key : dataMap.get(financialAnalyst).keySet())
             {
                 String[] tokens = key.split("<>");
@@ -462,54 +479,51 @@ public class BillingNotification extends AbstractNotification
                 {
                     Map<String, Integer> totals = dataByCategory.get(category);
 
-                    String baseUrl = createURL(containerMap.get(category), centerSpecificBillingSchema, categoryToQuery.get(category), null) + "&query.param.StartDate=" + getDateFormat(c).format(start.getTime()) + "&query.param.EndDate=" + getDateFormat(c).format(endDate.getTime());
-                    String projUrl = baseUrl + ("None".equals(tokens[1]) ? "&query.project~isblank" : "&query.project~eq=" + tokens[1]);
-                    msg.append("<tr><td>" + PageFlowUtil.filter(financialAnalyst) + "</td>");    //the FA
-                    msg.append("<td><a href='" + PageFlowUtil.filter(projUrl) + "'>" + PageFlowUtil.filter(tokens[1]) + "</a></td>");
+                    ActionURL projUrl = getChargesUrl(containerMap.get(category), categoryToQuery.get(category), c, start, endDate);
+                    if ("None".equals(tokens[1]))
+                        projUrl.addParameter("query.project~isblank", "");
+                    else
+                        projUrl.addParameter("query.project~eq", tokens[1]);
 
-                    String accountUrl = null;
+                    ActionURL accountUrl = null;
                     Container financeContainer = EHR_BillingManager.get().getBillingContainer(containerMap.get(category));
                     if (financeContainer != null && !"Unknown".equals((tokens[2])))
                     {
-                        accountUrl = createURL(financeContainer, _ehrBillingSchemaName, "aliases", null) + "&query.alias~eq=" + tokens[2];
+                        accountUrl = getExecuteQueryUrl(financeContainer, _ehrBillingSchemaName, "aliases", null).addParameter("query.alias~eq", tokens[2]);
                     }
 
-                    if (accountUrl != null)
-                    {
-                        msg.append("<td><a href='" + PageFlowUtil.filter(accountUrl) + "'>" + PageFlowUtil.filter(tokens[2]) + "</a></td>");
-                    }
-                    else
-                    {
-                        msg.append("<td>" + PageFlowUtil.filter(tokens[2]) + "</td>");
-                    }
-
-                    msg.append("<td>" + PageFlowUtil.filter(tokens[3]) + "</td>");
-                    msg.append("<td>" + PageFlowUtil.filter(category) + "</td>");
+                    List<Renderable> cells = new ArrayList<>();
+                    cells.add(TD(financialAnalyst));    //the FA
+                    cells.add(TD(EmailLinks.link(tokens[1], projUrl)));
+                    cells.add(accountUrl != null ? TD(EmailLinks.link(tokens[2], accountUrl)) : TD(tokens[2]));
+                    cells.add(TD(tokens[3]));
+                    cells.add(TD(category));
 
                     for (FieldDescriptor fd : foundCols)
                     {
                         if (totals.containsKey(fd.getFieldName()))
                         {
-                            String url = projUrl + fd.getFilter();
-                            msg.append("<td" + (fd.isShouldHighlight() ? " style='background-color: yellow;'" : "") + "><a href='" + PageFlowUtil.filter(url) + "'>" + totals.get(fd.getFieldName()) + "</a></td>");
+                            // getFilter() returns a query string fragment
+                            ActionURL url = projUrl.clone().addParameters(PageFlowUtil.fromQueryString(fd.getFilter()));
+                            cells.add(TD(at(fd.isShouldHighlight(), style, "background-color: yellow;"), EmailLinks.link(String.valueOf(totals.get(fd.getFieldName())), url)));
                         }
                         else
                         {
-                            msg.append("<td></td>");
+                            cells.add(TD());
                         }
                     }
 
-                    msg.append("</tr>");
+                    rows.add(TR(cells));
                 }
             }
 
-            msg.append("</table><br><br>");
+            msg.append(EmailTables.bordered(headers, rows)).unsafeAppend("<br><br>");
         }
 
-        msg.append("<hr><p>");
+        msg.unsafeAppend("<hr><p>");
     }
 
-    private void chargesMissingRates(Container c, User u, StringBuilder msg)
+    private void chargesMissingRates(Container c, User u, HtmlStringBuilder msg)
     {
         Map<String, Object> params = Collections.singletonMap("date", new Date());
         TableInfo ti = QueryService.get().getUserSchema(u, c, _ehrBillingSchemaName).getTable("chargesMissingRate");
@@ -525,18 +539,15 @@ public class BillingNotification extends AbstractNotification
 
             if (count > 0)
             {
-                msg.append("<b>Warning: There " + getSingularOrPluralBasedOnCount(count) + " " + count + " active charge item(s) " +
-                        "missing either a default rate or a default credit alias.  This may cause problems with the billing calculation.</b><p>");
-                String url = createURL(c, _ehrBillingSchemaName, "chargesMissingRate", null);
-                url += "&query.param.Date=" + getDateFormat(c).format(new Date());
-
-                msg.append("<a href='" + url + "'>Click here to view them</a>");
-                msg.append("<hr>");
+                msg.unsafeAppend("<b>").append("Warning: There " + getSingularOrPluralBasedOnCount(count) + " " + count + " active charge item(s) " +
+                        "missing either a default rate or a default credit alias.  This may cause problems with the billing calculation.").unsafeAppend("</b><p>");
+                appendViewLink(msg, getExecuteQueryUrl(c, _ehrBillingSchemaName, "chargesMissingRate", null)
+                    .addParameter("query.param.Date", getDateFormat(c).format(new Date())));
             }
         }
     }
 
-    private void projectAliasesExpiringSoon(Container ehrContainer, User u, StringBuilder msg, String centerName)
+    private void projectAliasesExpiringSoon(Container ehrContainer, User u, HtmlStringBuilder msg, String centerName)
     {
         TableInfo ti = QueryService.get().getUserSchema(u, ehrContainer, "ehr").getTable("project");
         SimpleFilter filter = new SimpleFilter(FieldKey.fromString("enddateCoalesced"), "-0d", CompareType.DATE_GTE);
@@ -548,73 +559,46 @@ public class BillingNotification extends AbstractNotification
         long count = ts.getRowCount();
         if (count > 0)
         {
-            msg.append("Note: There " + getSingularOrPluralBasedOnCount(count) + " " + count + " active " + centerName + " project(s) " +
-                    "with account(s) where the budget period will expire in the next 30 days.<p>");
-            msg.append("<a href='" + createURL(ehrContainer, "ehr", "project", "Alias Info") +
-                    "&" + filter.toQueryString("query") + "'>Click here to view them</a>");
-            msg.append("<hr>");
+            msg.append("Note: There " + getSingularOrPluralBasedOnCount(count) + " " + count + " active ").append(centerName)
+                .unsafeAppend(" project(s) with account(s) where the budget period will expire in the next 30 days.<p>");
+            appendViewLink(msg, getExecuteQueryUrl(ehrContainer, "ehr", "project", ALIAS_INFO_VIEW, filter));
         }
     }
 
-    private void getAliasesDisabled(Container c, User u, StringBuilder msg, String centerName)
+    private void getAliasesDisabled(Container c, User u, HtmlStringBuilder msg, String centerName)
     {
-        TableInfo ti = QueryService.get().getUserSchema(u, c, "ehr").getTable("project");
         SimpleFilter filter = new SimpleFilter(FieldKey.fromString("enddateCoalesced"), "-0d", CompareType.DATE_GTE);
         filter.addCondition(FieldKey.fromString("account/isAcceptingCharges"), true, CompareType.NEQ_OR_NULL);
         filter.addCondition(FieldKey.fromString("account"), null, CompareType.NONBLANK);
-        TableSelector ts = new TableSelector(ti, filter, null);
-        long count = ts.getRowCount();
-        if (count > 0)
-        {
-            msg.append("<b>Warning: There " + getSingularOrPluralBasedOnCount(count) + " " + count + " active " + centerName + " project(s) with account(s) that are not accepting charges.</b><p>");
-            msg.append("<a href='" + createURL(c, "ehr", "project", "Alias Info") + "&" +
-                    filter.toQueryString("query") + "'>Click here to view them</a>");
-            msg.append("<hr>");
-        }
+        simpleAlert(c, u, msg, "ehr", "project", "active " + centerName + " project(s) with account(s) that are not accepting charges.", ALIAS_INFO_VIEW, filter);
     }
 
-    private void getExpiredAliases(Container c, User u, StringBuilder msg, String centerName)
+    private void getExpiredAliases(Container c, User u, HtmlStringBuilder msg, String centerName)
     {
-        TableInfo ti = QueryService.get().getUserSchema(u, c, "ehr").getTable("project");
         SimpleFilter filter = new SimpleFilter(FieldKey.fromString("enddateCoalesced"), "-0d", CompareType.DATE_GTE);
         filter.addCondition(FieldKey.fromString("account/budgetEndDate"), null, CompareType.NONBLANK);
         filter.addCondition(FieldKey.fromString("account/budgetEndDate"), "-0d", CompareType.DATE_LT);
         filter.addCondition(FieldKey.fromString("account"), null, CompareType.NONBLANK);
-        TableSelector ts = new TableSelector(ti, filter, null);
-        long count = ts.getRowCount();
-        if (count > 0)
-        {
-            msg.append("<b>Warning: There " + getSingularOrPluralBasedOnCount(count) + " " + count + " active " + centerName +
-                    " project(s) with account(s) that have an expired budget period.</b><p>");
-            msg.append("<a href='" + createURL(c, "ehr", "project", "Alias Info") + "&" +
-                    filter.toQueryString("query") + "'>Click here to view them</a>");
-            msg.append("<hr>");
-        }
+        simpleAlert(c, u, msg, "ehr", "project", "active " + centerName + " project(s) with account(s) that have an expired budget period.", ALIAS_INFO_VIEW, filter);
     }
 
-    private void getProjectsWithoutAliases(Container c, User u, StringBuilder msg, String centerName)
+    private void getProjectsWithoutAliases(Container c, User u, HtmlStringBuilder msg, String centerName)
     {
-        TableInfo ti = QueryService.get().getUserSchema(u, c, "ehr").getTable("project");
         SimpleFilter filter = new SimpleFilter(FieldKey.fromString("enddateCoalesced"), "-0d", CompareType.DATE_GTE);
         filter.addCondition(FieldKey.fromString("account"), null, CompareType.ISBLANK);
-        TableSelector ts = new TableSelector(ti, filter, null);
-        long count = ts.getRowCount();
-        if (count > 0)
-        {
-            msg.append("<b>Warning: There " + getSingularOrPluralBasedOnCount(count) + " " + count + " active " + centerName + " project(s) without an account.</b><p>");
-            msg.append("<a href='" + createURL(c, "ehr", "project", "Alias Info") + "&" +
-                    filter.toQueryString("query") + "'>Click here to view them</a>");
-            msg.append("<hr>");
-        }
+        simpleAlert(c, u, msg, "ehr", "project", "active " + centerName + " project(s) without an account.", ALIAS_INFO_VIEW, filter);
     }
 
-    private String createURL(Container c, String schemaName, String queryName, @Nullable String viewName)
+    /** @param c Container whose date format is used for the query's parameters */
+    private ActionURL getChargesUrl(Container queryContainer, String queryName, Container c, Calendar start, Calendar end)
     {
-        ActionURL url = _queryUrls.urlExecuteQuery(c, schemaName, queryName);
+        return getExecuteQueryUrl(queryContainer, _notificationProvider.getCenterSpecificBillingSchema(), queryName, null)
+            .addParameter("query.param.StartDate", getDateFormat(c).format(start.getTime()))
+            .addParameter("query.param.EndDate", getDateFormat(c).format(end.getTime()));
+    }
 
-        if (null != viewName)
-            url.addParameter("viewName", viewName);
-
-        return url.getLocalURIString();
+    private static @Nullable String getAbsoluteUrl(@Nullable String url)
+    {
+        return url != null && url.startsWith("/") && !url.startsWith("//") ? AppProps.getInstance().getBaseServerUrl() + url : url;
     }
 }

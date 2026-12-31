@@ -18,6 +18,8 @@ package org.labkey.api.ehr_billing.notification;
 import org.labkey.api.data.Container;
 import org.labkey.api.module.Module;
 import org.labkey.api.security.User;
+import org.labkey.api.util.HtmlString;
+import org.labkey.api.util.HtmlStringBuilder;
 
 import java.util.Collections;
 import java.util.Date;
@@ -69,7 +71,7 @@ public interface BillingNotificationProvider
     /**
      * @return Additional notifications that are not covered in BillingNotification.java
      */
-    List<StringBuilder> getAdditionalNotifications(User user);
+    List<HtmlString> getAdditionalNotifications(User user);
 
     /**
      * @return name or abbreviation of your Primate Center
@@ -79,11 +81,11 @@ public interface BillingNotificationProvider
     /**
      * @param u User
      * @param c Container
-     * @param alertType Type of alert to append to StringBuilder msg.
-     * @param msg a StringBuilder instance to append message to if preferred esp. in the case when billing schema is not enabled in a given container
+     * @param alertType Type of alert to append to msg.
+     * @param msg an HtmlStringBuilder instance to append message to if preferred esp. in the case when billing schema is not enabled in a given container
      * @return false if billing public linked schema is not enabled in a given container c, true otherwise.
      */
-    boolean isBillingSchemaEnabled(User u, Container c, String alertType, StringBuilder msg);
+    boolean isBillingSchemaEnabled(User u, Container c, String alertType, HtmlStringBuilder msg);
 
     /**
      * @return Name of center specific billing schema

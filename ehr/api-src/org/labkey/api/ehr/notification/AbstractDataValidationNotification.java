@@ -31,7 +31,8 @@ import org.labkey.api.module.Module;
 import org.labkey.api.query.FieldKey;
 import org.labkey.api.query.QueryService;
 import org.labkey.api.security.User;
-import org.labkey.api.util.PageFlowUtil;
+import org.labkey.api.util.DOM.Renderable;
+import org.labkey.api.util.HtmlString;
 import org.labkey.api.util.logging.LogHelper;
 import org.labkey.api.view.ActionURL;
 
@@ -45,6 +46,19 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.function.Function;
+
+import static org.labkey.api.util.DOM.A;
+import static org.labkey.api.util.DOM.Attribute.href;
+import static org.labkey.api.util.DOM.Attribute.style;
+import static org.labkey.api.util.DOM.H4;
+import static org.labkey.api.util.DOM.HTML;
+import static org.labkey.api.util.DOM.P;
+import static org.labkey.api.util.DOM.TABLE;
+import static org.labkey.api.util.DOM.TD;
+import static org.labkey.api.util.DOM.TH;
+import static org.labkey.api.util.DOM.TR;
+import static org.labkey.api.util.DOM.at;
+import static org.labkey.api.util.DOM.createHtml;
 
 /**
  * A daily notification made of {@link DataValidationCheck}s, each rendered as its own section. Checks with no rows are
@@ -105,7 +119,7 @@ public abstract class AbstractDataValidationNotification extends AbstractEHRNoti
     }
 
     @Override
-    public final @Nullable String getMessageBodyHTML(Container c, User u)
+    public final @Nullable HtmlString getHtmlBody(Container c, User u)
     {
         List<CheckResult> results = getChecks(c).stream().map(check -> runCheckSafely(c, u, check)).toList();
         DateFormat dateFormat = getDateFormat(c);
@@ -189,63 +203,55 @@ public abstract class AbstractDataValidationNotification extends AbstractEHRNoti
     }
 
     /** The email body for the given results, or null when nothing should be sent. */
-    static @Nullable String renderBody(List<CheckResult> results, boolean sendWhenNoIssues,
-                                       Function<String, String> participantUrl, Function<Object, String> formatter)
+    static @Nullable HtmlString renderBody(List<CheckResult> results, boolean sendWhenNoIssues,
+                                           Function<String, String> participantUrl, Function<Object, String> formatter)
     {
         List<CheckResult> toReport = results.stream().filter(r -> r.error() != null || !r.rows().isEmpty()).toList();
         if (toReport.isEmpty())
-            return sendWhenNoIssues ? "<html><h4>" + NO_ISSUES_MESSAGE + "</h4></html>" : null;
+            return sendWhenNoIssues ? createHtml(HTML(H4(NO_ISSUES_MESSAGE))) : null;
 
-        StringBuilder html = new StringBuilder("<html>");
-        toReport.forEach(result -> renderSection(result, participantUrl, formatter, html));
-        html.append("</html>");
-        return html.toString();
+        return createHtml(HTML(toReport.stream().map(result -> renderSection(result, participantUrl, formatter))));
     }
 
-    private static void renderSection(CheckResult result, Function<String, String> participantUrl, Function<Object, String> formatter, StringBuilder html)
+    private static List<Renderable> renderSection(CheckResult result, Function<String, String> participantUrl, Function<Object, String> formatter)
     {
         DataValidationCheck check = result.check();
-        html.append("<h4>").append(PageFlowUtil.filter(check.title())).append("</h4>");
+        List<Renderable> section = new ArrayList<>();
+        section.add(H4(check.title()));
         if (check.description() != null)
-            html.append("<p>").append(PageFlowUtil.filter(check.description())).append("</p>");
+            section.add(P(check.description()));
 
         if (result.error() != null)
         {
-            html.append("<p style=\"").append(FLAGGED_STYLE).append("\">").append(CHECK_FAILED_MESSAGE)
-                    .append(PageFlowUtil.filter(result.error())).append("</p>");
-            return;
+            section.add(P(at(style, FLAGGED_STYLE), CHECK_FAILED_MESSAGE, result.error()));
+            return section;
         }
 
-        html.append("<table style=\"border-collapse: collapse;\"><tr>");
-        for (DataValidationColumn column : check.columns())
-            html.append("<th style=\"").append(CELL_STYLE).append("\">").append(PageFlowUtil.filter(column.label())).append("</th>");
-        html.append("</tr>");
-
-        for (int i = 0; i < result.rows().size(); i++)
+        List<Renderable> rows = new ArrayList<>();
+        for (Map<FieldKey, Object> row : result.rows())
         {
-            Map<FieldKey, Object> row = result.rows().get(i);
-            html.append("<tr style=\"background-color:").append(i % 2 == 0 ? "#f2f2f2" : "#fff").append("\">");
-            for (DataValidationColumn column : check.columns())
-                html.append(renderCell(column, row, participantUrl, formatter));
-            html.append("</tr>");
+            String color = rows.size() % 2 == 0 ? "#f2f2f2" : "#fff";
+            rows.add(TR(at(style, "background-color:" + color),
+                check.columns().stream().map(column -> renderCell(column, row, participantUrl, formatter))));
         }
-        html.append("</table>");
+        section.add(TABLE(at(style, "border-collapse: collapse;"),
+            TR(check.columns().stream().map(column -> TH(at(style, CELL_STYLE), column.label()))),
+            rows));
 
         if (result.total() > result.rows().size())
-            html.append("<p>Showing the first ").append(result.rows().size()).append(" of ").append(result.total()).append(".</p>");
-        html.append("<p><a href=\"").append(PageFlowUtil.filter(result.viewAllUrl())).append("\">").append(VIEW_ALL_LINK_TEXT).append("</a></p>");
+            section.add(P("Showing the first ", result.rows().size(), " of ", result.total(), "."));
+        section.add(P(A(at(href, result.viewAllUrl()), VIEW_ALL_LINK_TEXT)));
+        return section;
     }
 
-    private static String renderCell(DataValidationColumn column, Map<FieldKey, Object> row, Function<String, String> participantUrl, Function<Object, String> formatter)
+    private static Renderable renderCell(DataValidationColumn column, Map<FieldKey, Object> row, Function<String, String> participantUrl, Function<Object, String> formatter)
     {
         Object value = row.get(column.fieldKey());
         String text = value == null ? column.emptyText() : formatter.apply(value);
-        String content = text == null ? "" : PageFlowUtil.filter(text);
-        if (column.isSubjectId() && value != null)
-            content = "<a href=\"" + PageFlowUtil.filter(participantUrl.apply(text)) + "\">" + content + "</a>";
-
         boolean flagged = column.flaggedBy() != null && Boolean.TRUE.equals(row.get(column.flaggedBy()));
-        return "<td style=\"" + CELL_STYLE + (flagged ? FLAGGED_STYLE : "") + "\">" + content + "</td>";
+
+        return TD(at(style, CELL_STYLE + (flagged ? FLAGGED_STYLE : "")),
+            column.isSubjectId() && value != null ? A(at(href, participantUrl.apply(text)), text) : text);
     }
 
     public static class TestCase extends Assert
@@ -281,9 +287,15 @@ public abstract class AbstractDataValidationNotification extends AbstractEHRNoti
             return row;
         }
 
-        private static String render(CheckResult... results)
+        private static @Nullable String render(boolean sendWhenNoIssues, List<CheckResult> results)
         {
-            return renderBody(List.of(results), false, PARTICIPANT_URL, Object::toString);
+            HtmlString body = renderBody(results, sendWhenNoIssues, PARTICIPANT_URL, Object::toString);
+            return body == null ? null : body.toString();
+        }
+
+        private static @Nullable String render(CheckResult... results)
+        {
+            return render(false, List.of(results));
         }
 
         @Test
@@ -296,7 +308,7 @@ public abstract class AbstractDataValidationNotification extends AbstractEHRNoti
                     new Case("empty checks, send", true, List.of(result("A", 0, List.of()), result("B", 0, List.of())), true),
                     new Case("empty checks, skip", false, List.of(result("A", 0, List.of()), result("B", 0, List.of())), false)))
             {
-                String body = renderBody(c.results(), c.sendWhenNoIssues(), PARTICIPANT_URL, Object::toString);
+                String body = render(c.sendWhenNoIssues(), c.results());
                 if (c.expectSent())
                     assertTrue(c.name() + ": " + body, body != null && body.contains(NO_ISSUES_MESSAGE));
                 else
