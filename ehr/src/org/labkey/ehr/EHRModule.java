@@ -136,7 +136,7 @@ public class EHRModule extends ExtendedSimpleModule
     @Override
     public @Nullable Double getSchemaVersion()
     {
-        return 27.000;
+        return 27.001;
     }
 
     @Override
