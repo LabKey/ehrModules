@@ -137,7 +137,7 @@ public class EHRModule extends ExtendedSimpleModule
     public @Nullable Double getSchemaVersion()
     {
         // Make schema updates in 26.3 until the last EHR user has moved forward to a newer version
-        return 27.001;
+        return 27.002;
     }
 
     @Override
